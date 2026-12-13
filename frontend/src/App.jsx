@@ -44,24 +44,36 @@ function MuseumApp() {
   const previousScreen = useRef(screen)
   const screenHistory = useRef([])
   const guideReturnScreen = useRef(token ? 'dashboard' : 'login')
+  const savingEvents = useRef(new Map())
 
   useEffect(() => {
     function startSaving(event) {
-      const { method, path } = event.detail
-      const message = path.includes('/orders/checkout')
+      const details = event.detail
+      savingEvents.current.set(details.key, details)
+      const activeScope = [...savingEvents.current.values()].find((item) => item.scope)
+      const { method, path } = details
+      const requestMessage = path?.includes('/orders/checkout')
         ? 'A confirmar a encomenda…'
-        : path.includes('/auth/login')
+        : path?.includes('/auth/login')
           ? 'A validar o acesso…'
           : method === 'POST'
             ? 'A criar e guardar…'
             : method === 'DELETE'
               ? 'A remover…'
               : 'A guardar alterações…'
-      setSavingMessage(message)
-      setPendingWrites((count) => count + 1)
+      setSavingMessage(activeScope?.message || details.message || requestMessage)
+      setPendingWrites(savingEvents.current.size)
     }
-    function finishSaving() {
-      setPendingWrites((count) => Math.max(0, count - 1))
+    function finishSaving(event) {
+      savingEvents.current.delete(event.detail.key)
+      const remainingEvents = [...savingEvents.current.values()]
+      const activeScope = remainingEvents.find((item) => item.scope)
+      const latestEvent = remainingEvents.at(-1)
+      if (activeScope?.message) setSavingMessage(activeScope.message)
+      else if (latestEvent?.message) setSavingMessage(latestEvent.message)
+      else if (latestEvent?.path?.includes('/orders/checkout')) setSavingMessage('A confirmar a encomenda…')
+      else if (latestEvent) setSavingMessage('A guardar alterações…')
+      setPendingWrites(remainingEvents.length)
     }
 
     window.addEventListener('museum:mutation-start', startSaving)
@@ -324,7 +336,7 @@ function MuseumApp() {
         {screen === 'profile' && isStaff && <ProfilePage token={token} user={user} notify={notify} onLogout={signOut} loggingOut={loggingOut} />}
         {(screen === 'qr' || screen.startsWith('qr?')) && <QRLoginPage token={token} incomingToken={new URLSearchParams(screen.split('?')[1] || '').get('token')} onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} />}
         {screen === 'dashboard' && isStaff && canManage && <DashboardPage token={token} />}
-        {screen === 'accounts' && role === 'administrador' && <AccountsPage token={token} notify={notify} />}
+        {screen === 'accounts' && role === 'administrador' && <AccountsPage token={token} notify={notify} currentUserId={user?.id} />}
         {screen === 'satisfaction' && isStaff && canManage && <SatisfactionPage token={token} />}
         {resources[screen] && screen !== 'satisfaction' && isStaff && (canManage || (role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen))) && <ResourcePage key={screen} resource={resources[screen]} token={token} role={role} notify={notify} />}
         {screen === 'museum' && isStaff && canManage && <MuseumPage token={token} notify={notify} />}

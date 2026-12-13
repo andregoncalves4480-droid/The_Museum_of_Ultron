@@ -1,5 +1,18 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 const pendingMutations = new Map()
+let mutationScopeId = 0
+
+async function withMutationFeedback(message, operation) {
+  const key = `scope-${++mutationScopeId}`
+  window.dispatchEvent(new CustomEvent('museum:mutation-start', {
+    detail: { key, message, scope: true },
+  }))
+  try {
+    return await operation()
+  } finally {
+    window.dispatchEvent(new CustomEvent('museum:mutation-end', { detail: { key } }))
+  }
+}
 
 async function sendRequest(path, { token, method, bodyText, signal }) {
   let response
@@ -61,4 +74,4 @@ async function api(path, { token, method = 'GET', body, signal } = {}) {
   }
 }
 
-export { api }
+export { api, withMutationFeedback }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'react-qr-code'
 import Eyebrow from '../../common/Eyebrow'
-import { api } from '../../../services/api'
+import { api, withMutationFeedback } from '../../../services/api'
 import { downloadQR } from '../../common/downloadQR'
 import { readImageFile } from '../../common/readImageFile'
 import { imageUrl, fallbackImageOnError, validHttpUrl } from '../../common/imageUrl'
@@ -35,7 +35,7 @@ function ResourcePage({ resource, token, role, notify }) {
     const params = new URLSearchParams({ pagina: String(page), limite: '8' })
     if (search) params.set('pesquisa', search)
     Object.entries(filters).forEach(([key, value]) => { if (value && ((isPoints && ['estado', 'sala', 'categoria', 'ordenarPor', 'ordem'].includes(key)) || (isOrders && ['estado', 'dataInicio', 'dataFim'].includes(key)) || (isSatisfaction && ['avaliacaoGeral', 'dataInicio', 'dataFim'].includes(key)))) params.set(key, value) })
-    try { const data = await api(`${resource.endpoint}?${params}`, { token: sessionToken }); setRows(normalizeRows(data, resource.key)); setTotalPages(data.totalPaginas || 1); setError('') } catch (err) { setError(err.message) }
+    try { const data = await api(`${resource.endpoint}?${params}`, { token: sessionToken }); setRows(normalizeRows(data, resource.key)); setTotalPages(data.totalPaginas || 1); setError(''); return true } catch (err) { setError(err.message); return false }
   }
   useEffect(() => {
     let active = true
@@ -77,8 +77,12 @@ function ResourcePage({ resource, token, role, notify }) {
       setSaving(true)
       const values = resource.payload ? resource.payload(formValues) : formValues
       const path = resource.endpoint + (form._id ? `/${form._id}` : '')
-      await api(path, { token: sessionToken, method: form._id ? 'PATCH' : 'POST', body: values })
-      setForm(null); notify('Alterações guardadas com sucesso.'); load()
+      const refreshed = await withMutationFeedback('A guardar conteúdo…', async () => {
+        await api(path, { token: sessionToken, method: form._id ? 'PATCH' : 'POST', body: values })
+        return load()
+      })
+      setForm(null)
+      if (refreshed) notify('Alterações guardadas com sucesso.')
     } catch (err) { setError(err.message) } finally {
       savingRef.current = false
       setSaving(false)
@@ -88,10 +92,16 @@ function ResourcePage({ resource, token, role, notify }) {
     const published = row.estadoPublicacao === 'publicado'
     const route = resource.endpoint === '/rooms' || resource.endpoint === '/products' ? `/${row._id}/publicacao` : `/${row._id}/estado`
     const body = resource.endpoint === '/rooms' ? { estadoPublicacao: published ? 'rascunho' : 'publicado' } : { estadoPublicacao: published ? 'rascunho' : 'publicado' }
-    try { await api(`${resource.endpoint}${route}`, { token: sessionToken, method: 'PATCH', body }); load() } catch (err) { setError(err.message) }
+    try {
+      await withMutationFeedback('A atualizar publicação…', async () => {
+        await api(`${resource.endpoint}${route}`, { token: sessionToken, method: 'PATCH', body })
+        await load()
+      })
+      notify(published ? 'Conteúdo despublicado.' : 'Conteúdo publicado.')
+    } catch (err) { setError(err.message) }
   }
-  async function remove(row) { if (!window.confirm('Remover este registo?')) return; try { await api(`${resource.endpoint}/${row._id}`, { token: sessionToken, method: 'DELETE' }); load() } catch (err) { setError(err.message) } }
-  async function updateOrder(row, state) { try { await api(`/orders/${row._id}/estado`, { token: sessionToken, method: 'PATCH', body: { estado: state } }); load() } catch (err) { setError(err.message) } }
+  async function remove(row) { if (!window.confirm('Remover este registo?')) return; try { await withMutationFeedback('A remover registo…', async () => { await api(`${resource.endpoint}/${row._id}`, { token: sessionToken, method: 'DELETE' }); await load() }); notify('Registo removido.') } catch (err) { setError(err.message) } }
+  async function updateOrder(row, state) { try { await withMutationFeedback('A atualizar encomenda…', async () => { await api(`/orders/${row._id}/estado`, { token: sessionToken, method: 'PATCH', body: { estado: state } }); await load() }) } catch (err) { setError(err.message) } }
   async function generatePointQR(row) {
     try {
       const data = await api(`/points-of-interest/${row._id}/qr`, { token: sessionToken, method: 'POST' })

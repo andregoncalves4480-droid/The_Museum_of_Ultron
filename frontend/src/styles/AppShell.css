@@ -88,6 +88,19 @@
   letter-spacing: .16em;
 }
 
+.nav-group {
+  margin-bottom: 12px;
+}
+
+.nav-group-label {
+  margin: 0 10px 4px;
+  color: #77756e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
 .nav-link {
   display: flex;
   gap: 11px;

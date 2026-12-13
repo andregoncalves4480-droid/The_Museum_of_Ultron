@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { api } from './services/api'
-import { navigation, resources } from './config/resources'
+import { navigation, navigationGroups, resources } from './config/resources'
 import { ThemeProvider } from './context/ThemeContext'
 import { ThemeContext } from './context/theme'
 import { GuidePage, QRPointPage } from './features/guide/GuidePage'
@@ -245,7 +245,11 @@ function MuseumApp() {
         <aside className={`sidebar ${menuOpen ? 'menu-drawer-open' : ''}`} id="backoffice-menu">
           <div className="sidebar-heading"><a className="brand" href="#dashboard" onClick={() => { if (window.innerWidth <= 720) setMenuOpen(false) }}><img className="brand-mark" src="/Ultron%20Core.jpeg" alt="" /><span><b>Ultron Core</b><small>MUSEU DA IA</small></span></a><button className="sidebar-menu-close" onClick={() => setMenuOpen(false)} aria-label="Fechar menu">×</button></div>
           <p className="nav-caption">ESPAÇO DE GESTÃO</p>
-          {navigation.filter(([key]) => role === 'utilizador' ? ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(key) : key !== 'accounts' || role === 'administrador').map(([key, label, icon]) => <button className={`nav-link ${screen === key ? 'selected' : ''}`} key={key} onClick={() => navigate(key)}><span>{icon}</span>{label}</button>)}
+          {navigationGroups.map((group) => {
+            const items = navigation.filter(([key]) => group.items.includes(key) && (role === 'utilizador' ? ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(key) : key !== 'accounts' || role === 'administrador'))
+            if (!items.length) return null
+            return <div className="nav-group" key={group.label}><p className="nav-group-label">{group.label}</p>{items.map(([key, label, icon]) => <button className={`nav-link ${screen === key ? 'selected' : ''}`} key={key} onClick={() => navigate(key)}><span>{icon}</span>{label}</button>)}</div>
+          })}
           <div className="sidebar-bottom">
             <p>● Museu aberto · até às 18:00</p>
             <button onClick={() => navigate('guide')}>Guia público ↗</button>

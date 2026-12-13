@@ -117,7 +117,7 @@ function PointCard({ point, onVisit, onOpen }) {
 function PointDetail({ point, layout, onBack, onVisit }) {
   const visible = new Set(layout?.secoesAtivas || [])
   const sections = layout?.ordemSecoes || ['descricao', 'galeria', 'video', 'documentos']
-  return <article className={`point-detail ${layout?.modelo || 'imagem-destaque'}`}><button className="back-link" onClick={onBack}>← Voltar aos pontos</button>{point.imagem && <img className="point-detail-image" src={point.imagem.startsWith('http') || point.imagem.startsWith('data:') ? point.imagem : `/${point.imagem.replace(/^\//, '')}`} alt={point.titulo} />}{sections.map((section) => {
+  return <article className={`point-detail ${layout?.modelo || 'imagem-destaque'}`}><button className="back-link" onClick={onBack}>← Voltar aos pontos</button>{point.imagem && <img className="point-detail-image" src={imageUrl(point.imagem)} alt={point.titulo} onError={fallbackImageOnError} />}{sections.map((section) => {
     if (section === 'descricao') return <section key={section}><h2>{layout?.modelo === 'imagem-texto' ? 'Sobre este ponto' : 'Uma história para descobrir'}</h2><p>{point.descricao}</p></section>
     if (section === 'video' && visible.has(section) && validHttpUrl(point.video)) return <p key={section}><a href={validHttpUrl(point.video)} target="_blank" rel="noreferrer">Ver vídeo sobre este ponto ↗</a></p>
     if (section === 'documentos' && visible.has(section) && point.documentos?.some(validHttpUrl)) return <section key={section}><h2>Documentos</h2>{point.documentos.filter(validHttpUrl).map((url) => <p key={url}><a href={validHttpUrl(url)} target="_blank" rel="noreferrer">Abrir documento PDF ↗</a></p>)}</section>

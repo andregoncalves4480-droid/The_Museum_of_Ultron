@@ -13,6 +13,14 @@ const navigation = [
   ['messages', 'Chat de apoio', '◌'],
 ]
 
+const navigationGroups = [
+  { label: 'Início', items: ['dashboard'] },
+  { label: 'Museu', items: ['museum'] },
+  { label: 'Conteúdos', items: ['rooms', 'points', 'routes', 'challenges', 'layouts', 'products'] },
+  { label: 'Operações', items: ['orders', 'satisfaction', 'messages'] },
+  { label: 'Administração', items: ['accounts'] },
+]
+
 const resources = {
   rooms: {
     title: 'Salas', heading: 'Cada sala guarda uma história.', description: 'Organize os espaços e a informação que acompanha cada visita.', action: 'Criar sala', endpoint: '/rooms', key: 'salas', create: true,
@@ -60,4 +68,4 @@ const resources = {
   },
 }
 
-export { navigation, resources }
+export { navigation, navigationGroups, resources }

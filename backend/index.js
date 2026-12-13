@@ -61,10 +61,11 @@ io.on('connection', (socket) => {
 });
 
 // Middlewares
-app.use(express.json({ limit: '100mb' }));
+// Images arrive as base64; 12 MB allows an 8 MB image plus JSON encoding.
+app.use(express.json({ limit: '12mb' }));
 
 app.use(express.urlencoded({
-    limit: '100mb',
+    limit: '12mb',
     extended: true
 }));
 
@@ -73,6 +74,22 @@ app.use('/images', express.static(path.join(__dirname, 'images')));
 
 // Registar endpoints por área funcional.
 mountRoutes(app);
+
+// Manter os erros da API em JSON, incluindo pedidos demasiado grandes.
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+
+    const status = error.statusCode || error.status || 500;
+    if (status >= 500) console.error('Erro não tratado na API:', error);
+
+    const mensagem = status === 413
+        ? 'O pedido é demasiado grande. As imagens devem ter no máximo 8 MB.'
+        : status >= 500
+            ? 'Ocorreu um erro interno. Tenta novamente.'
+            : error.message;
+
+    return res.status(status).json({ mensagem });
+});
 
 // Disponibilizar Socket.IO nas rotas
 app.set('io', io);

@@ -24,6 +24,11 @@ const roomSchema = new mongoose.Schema({
         type: String,
         enum: ['rascunho', 'publicado'],
         default: 'rascunho'
+    },
+    criadoPor: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
     }
 }, {
     timestamps: true

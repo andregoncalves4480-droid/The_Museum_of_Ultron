@@ -78,7 +78,8 @@ const criarSala = async (req, res, next) => {
             nome: nome.trim(),
             descricao: descricao || '',
             piso: piso === undefined ? 0 : Number(piso),
-            imagem
+            imagem,
+            criadoPor: req.utilizador.id
         });
 
         return res.status(201).json({
@@ -103,6 +104,11 @@ const listarSalas = async (req, res, next) => {
         }
 
         const filtro = {};
+
+        // Cada colaborador só pode consultar as salas que criou.
+        if (req.utilizador.role === 'utilizador') {
+            filtro.criadoPor = req.utilizador.id;
+        }
 
         // Filtrar por estado de publicação
         if (req.query.estado) {
@@ -171,6 +177,15 @@ const editarSala = async (req, res, next) => {
         if (!sala) {
             return res.status(404).json({
                 mensagem: 'Sala não encontrada.'
+            });
+        }
+
+        if (
+            req.utilizador.role === 'utilizador' &&
+            (sala.criadoPor?.toString() !== req.utilizador.id.toString() || sala.estadoPublicacao !== 'rascunho')
+        ) {
+            return res.status(403).json({
+                mensagem: 'Só podes editar as tuas próprias salas em rascunho.'
             });
         }
 

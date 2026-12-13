@@ -16,10 +16,19 @@ function App() {
   return <ThemeProvider><MuseumApp /></ThemeProvider>
 }
 
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('museu-user') || 'null')
+  } catch {
+    localStorage.removeItem('museu-user')
+    return null
+  }
+}
+
 function MuseumApp() {
   const { theme, toggleTheme } = useContext(ThemeContext)
   const [screen, setScreen] = useState(() => location.hash.slice(1) || 'guide')
-  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('museu-user') || 'null'))
+  const [user, setUser] = useState(readStoredUser)
   const [token, setToken] = useState(() => localStorage.getItem('museu-token'))
   const [visitorToken, setVisitorToken] = useState(() => localStorage.getItem('museu-visitor-token'))
   const [notice, setNotice] = useState('')
@@ -50,12 +59,16 @@ function MuseumApp() {
       const currentUser = data.utilizador
       setUser(currentUser)
       localStorage.setItem('museu-user', JSON.stringify(currentUser))
-    }).catch(() => {
-      localStorage.removeItem('museu-token')
-      localStorage.removeItem('museu-user')
-      setToken(null)
-      setUser(null)
-      setScreen('guide')
+    }).catch((error) => {
+      if (error.status === 401 || error.status === 403) {
+        localStorage.removeItem('museu-token')
+        localStorage.removeItem('museu-user')
+        setToken(null)
+        setUser(null)
+        setScreen('guide')
+      } else {
+        setNotice(`Não foi possível validar a sessão agora. Mantive a sessão guardada: ${error.message}`)
+      }
     })
     return () => {
       window.removeEventListener('popstate', change)

@@ -3,6 +3,7 @@ import QRCode from 'react-qr-code'
 import Eyebrow from '../../common/Eyebrow'
 import { api } from '../../../services/api'
 import { downloadQR } from '../../common/downloadQR'
+import { readImageFile } from '../../common/readImageFile'
 import { imageUrl, fallbackImageOnError, validHttpUrl } from '../../common/imageUrl'
 import { getValue, normalizeRows } from '../helpers'
 import './ResourcePage.css'
@@ -109,7 +110,7 @@ function ResourcePage({ resource, token, role, notify }) {
         {resource.create && <button className="primary" onClick={() => { setError(''); setForm({}) }}>+ {resource.action || 'Criar registo'}</button>}
       </div>
       {error && <div className="error-box">{error}</div>}
-      {qrUrl && <div className="qr-data"><div><strong>QR permanente · {qrPointTitle}</strong><p>Este código é igual para todos e mantém-se até ser alterado.</p><p><a href={qrUrl}>{qrUrl}</a></p><button className="secondary" onClick={() => downloadQR('qr-ponto.svg')}>Descarregar QR</button> <button className="small-button" onClick={renewPointQR}>Alterar QR</button></div><div className="qr-preview"><QRCode id="generated-qr" value={qrUrl} size={180} /></div></div>}
+      {qrUrl && <div className="qr-data"><div><strong>QR permanente · {qrPointTitle}</strong><p>Este código é igual para todos e mantém-se até ser alterado.</p><p><a href={qrUrl}>{qrUrl}</a></p><button className="secondary" onClick={() => downloadQR('png', 'qr-ponto.png').catch((err) => setError(err.message))}>Descarregar PNG</button> <button className="secondary" onClick={() => downloadQR('svg', 'qr-ponto.svg').catch((err) => setError(err.message))}>Descarregar SVG</button> <button className="small-button" onClick={renewPointQR}>Alterar QR</button></div><div className="qr-preview"><QRCode id="generated-qr" value={qrUrl} size={180} /></div></div>}
       <div className="filter-row">
         <label>Pesquisar<input placeholder="Título ou descrição" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { setPage(1); setSearch(query) } }} /></label>
         <button className="secondary" onClick={() => { setPage(1); setSearch(query) }}>Pesquisar</button>
@@ -167,13 +168,18 @@ function ResourcePage({ resource, token, role, notify }) {
           {error && <div className="error-box" role="alert">{error}</div>}
           {resource.fields.map(([key, label, type]) => <label key={key}>{label}
             {type === 'textarea' ? <textarea required value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /> :
-              type === 'file' ? <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
+              type === 'file' ? <><input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (event) => {
                 const file = event.target.files?.[0]
                 if (!file) return
-                const reader = new FileReader()
-                reader.onload = () => setForm((current) => ({ ...current, [key]: reader.result }))
-                reader.readAsDataURL(file)
-              }} /> :
+                try {
+                  const base64image = await readImageFile(file)
+                  setForm((current) => ({ ...current, [key]: base64image }))
+                  setError('')
+                } catch (err) {
+                  setError(err.message)
+                  event.target.value = ''
+                }
+              }} /><small>PNG, JPEG ou WebP · máximo 8 MB</small></> :
                 type === 'room' ? <select required value={form[key]?._id || form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })}><option value="">Escolhe uma sala</option>{rooms.map((room) => <option key={room._id} value={room._id}>{room.nome}</option>)}</select> :
                   type === 'point' ? <select required value={form[key]?._id || form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })}><option value="">Escolhe um ponto</option>{catalogPoints.map((point) => <option key={point._id} value={point._id}>{point.titulo}</option>)}</select> :
                     type === 'points' ? <PointSequenceField points={catalogPoints} value={form[key]} onChange={(value) => setForm({ ...form, [key]: value })} /> :

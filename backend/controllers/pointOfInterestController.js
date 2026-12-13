@@ -70,10 +70,6 @@ const aplicarFiltros = (req, res, filtro) => {
             return false;
         }
 
-        if (!linkHttpValido(video) || (documentos !== undefined && (!Array.isArray(documentos) || !documentos.every(linkHttpValido)))) {
-            return res.status(400).json({ mensagem: 'O vídeo e os documentos devem usar ligações completas HTTP ou HTTPS.' });
-        }
-
         filtro.categoria = {
             $regex: `^${escaparRegex(req.query.categoria.trim())}$`,
             $options: 'i'

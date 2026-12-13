@@ -172,8 +172,14 @@ function MuseumApp() {
     if (next === screen) return
     if (window.innerWidth <= 720) setMenuOpen(false)
     if (next.startsWith('guide') && !screen.startsWith('guide')) guideReturnScreen.current = screen
-    screenHistory.current.push(screen)
-    window.history.pushState(null, '', `#${next}`)
+    const leavingAuthentication = next === 'dashboard' && ['login', 'register', 'qr'].includes(screen)
+    if (leavingAuthentication) {
+      screenHistory.current = screenHistory.current.filter((entry) => !['login', 'register', 'qr'].includes(entry))
+      window.history.replaceState(null, '', `#${next}`)
+    } else {
+      screenHistory.current.push(screen)
+      window.history.pushState(null, '', `#${next}`)
+    }
     previousScreen.current = next
     setScreen(next)
   }

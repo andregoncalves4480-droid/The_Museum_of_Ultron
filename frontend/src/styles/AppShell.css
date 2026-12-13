@@ -6,7 +6,7 @@
 
 .backoffice {
   display: grid;
-  grid-template-columns: 238px minmax(0, 1fr);
+  grid-template-columns: 270px minmax(0, 1fr);
 }
 
 .backoffice.menu-collapsed {
@@ -93,7 +93,7 @@
 }
 
 .nav-group-label {
-  margin: 0 10px 4px;
+  margin: 0 10px 7px;
   color: #77756e;
   font-size: 10px;
   font-weight: 700;
@@ -112,6 +112,8 @@
   background: transparent;
   text-align: left;
   font-size: 13px;
+  margin-bottom: 3px;
+  line-height: 1.35;
 }
 
 .nav-link span {

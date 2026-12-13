@@ -12,6 +12,10 @@ const PointOfInterest = require('../models/PointOfInterest');
 const Percurso = require('../models/Percurso');
 const Challenge = require('../models/Challenge');
 const Product = require('../models/Product');
+const VisitorSession = require('../models/VisitorSession');
+const Satisfaction = require('../models/Satisfaction');
+const Order = require('../models/Order');
+const RouteCompletion = require('../models/RouteCompletion');
 
 // Perfis do sistema
 const roles = [
@@ -404,16 +408,69 @@ const criarProdutos = async () => {
         }
     ];
 
+    const produtos = [];
     for (const dados of dadosProdutos) {
-        await guardarRegisto(
+        produtos.push(await guardarRegisto(
             Product,
             'nome',
             dados.nome,
             dados
-        );
+        ));
     }
 
     console.log('4 produtos criados/atualizados.');
+    return produtos;
+};
+
+// Criar atividade suficiente para demonstrar satisfação, encomendas e indicadores.
+const criarAtividadeDemonstracao = async (percursos, desafios, produtos) => {
+    const sessoes = [];
+    for (let indice = 1; indice <= 5; indice += 1) {
+        sessoes.push(await guardarRegisto(VisitorSession, 'tokenHash', `demo-session-${indice}`, {
+            tokenHash: `demo-session-${indice}`,
+            ativa: true,
+            dataInicio: new Date(Date.now() - indice * 86400000),
+            ultimaAtividade: new Date(Date.now() - indice * 3600000),
+            expiresAt: new Date(Date.now() + 30 * 86400000)
+        }));
+    }
+
+    const avaliacoes = [
+        [5, 5, 'Visita muito clara e interessante.'],
+        [4, 5, 'Boa experiência para toda a família.'],
+        [5, 4, 'Os desafios tornaram a visita mais envolvente.']
+    ];
+    for (let indice = 0; indice < avaliacoes.length; indice += 1) {
+        const [avaliacaoGeral, clarezaInformacao, comentario] = avaliacoes[indice];
+        await guardarRegisto(Satisfaction, 'sessaoVisitante', sessoes[indice]._id, {
+            sessaoVisitante: sessoes[indice]._id,
+            avaliacaoGeral,
+            clarezaInformacao,
+            comentario
+        });
+    }
+
+    for (let indice = 0; indice < 3; indice += 1) {
+        const produto = produtos[indice];
+        await guardarRegisto(Order, 'sessaoVisitante', sessoes[indice]._id, {
+            sessaoVisitante: sessoes[indice]._id,
+            cliente: { nome: ['Joana Costa', 'Miguel Silva', 'Ana Matos'][indice], email: `demo${indice + 1}@museu.pt` },
+            produtos: [{ produto: produto._id, nome: produto.nome, precoUnitario: produto.preco, quantidade: 1, subtotal: produto.preco }],
+            total: produto.preco,
+            estado: ['pago', 'pronto', 'concluido'][indice],
+            pagamento: { tipo: 'simulado', referencia: `DEMO-${indice + 1}`, dataPagamento: new Date(Date.now() - (indice + 1) * 86400000) }
+        });
+    }
+
+    for (let indice = 0; indice < 2; indice += 1) {
+        await guardarRegisto(RouteCompletion, 'sessaoVisitante', sessoes[indice]._id, {
+            sessaoVisitante: sessoes[indice]._id,
+            percurso: percursos[indice]._id,
+            pontosObtidos: 20 + indice * 10,
+            dataConclusao: new Date(Date.now() - (indice + 1) * 86400000)
+        });
+    }
+    console.log('Atividade de demonstração criada/atualizada.');
 };
 
 // Executar seed
@@ -444,7 +501,8 @@ const seedDemo = async () => {
             administrador
         );
 
-        await criarProdutos();
+        const produtos = await criarProdutos();
+        await criarAtividadeDemonstracao(percursos, [], produtos);
 
         console.log('\n================================');
         console.log('DADOS DE DEMONSTRAÇÃO CRIADOS!');

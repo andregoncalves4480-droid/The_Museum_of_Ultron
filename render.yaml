@@ -5,6 +5,7 @@ services:
     plan: free
     rootDir: backend
     buildCommand: npm ci
+    preDeployCommand: node data/seedDemo.js
     startCommand: npm start
     healthCheckPath: /health
     envVars:

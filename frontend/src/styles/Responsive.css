@@ -245,8 +245,8 @@
   }
 
   .guide-content {
-    width: calc(100% - 40px);
-    padding-top: 30px;
+    width: calc(100% - 32px);
+    padding-top: 24px;
   }
 
   .guide-hero {
@@ -256,20 +256,53 @@
   .guide-links {
     position: sticky;
     z-index: 4;
-    top: 70px;
+    top: 0;
     bottom: auto;
     justify-content: flex-start;
     flex-wrap: nowrap;
+    gap: 5px;
     overflow-x: auto;
     white-space: nowrap;
+    margin-inline: -16px;
+    padding: 9px 16px;
+    border-top: 0;
+    box-shadow: 0 5px 14px rgb(34 29 20 / 7%);
   }
 
   .guide-page {
-    padding-bottom: 125px;
+    padding-bottom: 28px;
+  }
+
+  .guide-links::before {
+    display: none;
   }
 
   .guide-links button {
     min-width: max-content;
+    padding: 9px 12px;
+    font-size: 11px;
+  }
+
+  .guide-links .active {
+    background: color-mix(in srgb, var(--red), transparent 91%);
+  }
+
+  .point-detail {
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  .point-detail-image {
+    aspect-ratio: 4 / 3;
+    max-height: 360px;
+  }
+
+  .point-detail .back-link {
+    justify-self: start;
+  }
+
+  .guide-hero {
+    border-radius: var(--radius-md);
   }
 
   .mobile-tabs {

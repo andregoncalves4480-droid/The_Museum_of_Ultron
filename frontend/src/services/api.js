@@ -1,15 +1,16 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const pendingMutations = new Map()
 
-async function api(path, { token, method = 'GET', body, signal } = {}) {
+async function sendRequest(path, { token, method, bodyText, signal }) {
   let response
   try {
     response = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
       headers: {
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(bodyText !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(bodyText !== undefined ? { body: bodyText } : {}),
       signal,
     })
   } catch (error) {
@@ -31,6 +32,33 @@ async function api(path, { token, method = 'GET', body, signal } = {}) {
     throw error
   }
   return data
+}
+
+async function api(path, { token, method = 'GET', body, signal } = {}) {
+  const normalizedMethod = method.toUpperCase()
+  const bodyText = body === undefined ? undefined : JSON.stringify(body)
+  if (normalizedMethod === 'GET' || normalizedMethod === 'HEAD') {
+    return sendRequest(path, { token, method: normalizedMethod, bodyText, signal })
+  }
+
+  // Coalesce identical writes while one is already in flight, preventing
+  // double clicks from creating duplicate records or orders.
+  const mutationKey = JSON.stringify([normalizedMethod, path, token || '', bodyText || ''])
+  const currentRequest = pendingMutations.get(mutationKey)
+  if (currentRequest) return currentRequest
+
+  const request = sendRequest(path, { token, method: normalizedMethod, bodyText, signal })
+  pendingMutations.set(mutationKey, request)
+  window.dispatchEvent(new CustomEvent('museum:mutation-start', {
+    detail: { key: mutationKey, method: normalizedMethod, path },
+  }))
+
+  try {
+    return await request
+  } finally {
+    pendingMutations.delete(mutationKey)
+    window.dispatchEvent(new CustomEvent('museum:mutation-end', { detail: { key: mutationKey } }))
+  }
 }
 
 export { api }

@@ -11,6 +11,7 @@ import './styles/AppShell.css'
 import './styles/Common.css'
 import './styles/Responsive.css'
 import Eyebrow from './features/common/Eyebrow'
+import { UltronSaving } from './features/common/UltronSaving'
 
 function App() {
   return <ThemeProvider><MuseumApp /></ThemeProvider>
@@ -35,12 +36,41 @@ function MuseumApp() {
   const [noticeTarget, setNoticeTarget] = useState(null)
   const [cart, setCart] = useState([])
   const [loggingOut, setLoggingOut] = useState(false)
+  const [pendingWrites, setPendingWrites] = useState(0)
+  const [savingMessage, setSavingMessage] = useState('A guardar alterações…')
   const [menuOpen, setMenuOpen] = useState(() => window.innerWidth > 720)
   const desktopViewport = useRef(window.innerWidth > 720)
   const logoutStarted = useRef(false)
   const previousScreen = useRef(screen)
   const screenHistory = useRef([])
   const guideReturnScreen = useRef(token ? 'dashboard' : 'login')
+
+  useEffect(() => {
+    function startSaving(event) {
+      const { method, path } = event.detail
+      const message = path.includes('/orders/checkout')
+        ? 'A confirmar a encomenda…'
+        : path.includes('/auth/login')
+          ? 'A validar o acesso…'
+          : method === 'POST'
+            ? 'A criar e guardar…'
+            : method === 'DELETE'
+              ? 'A remover…'
+              : 'A guardar alterações…'
+      setSavingMessage(message)
+      setPendingWrites((count) => count + 1)
+    }
+    function finishSaving() {
+      setPendingWrites((count) => Math.max(0, count - 1))
+    }
+
+    window.addEventListener('museum:mutation-start', startSaving)
+    window.addEventListener('museum:mutation-end', finishSaving)
+    return () => {
+      window.removeEventListener('museum:mutation-start', startSaving)
+      window.removeEventListener('museum:mutation-end', finishSaving)
+    }
+  }, [])
 
   useEffect(() => {
     const change = () => {
@@ -304,6 +334,7 @@ function MuseumApp() {
         {isStaff && !canManage && !['profile', 'guide'].includes(screen) && !(role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen)) && <section className="page"><Eyebrow>ESPAÇO DE COLABORAÇÃO</Eyebrow><h1>Os seus rascunhos</h1><p>A publicação e a gestão de contas e encomendas estão reservadas à equipa de gestão.</p><button className="primary" onClick={() => navigate('points')}>Abrir conteúdos</button></section>}
       </main>
       {isStaff ? <nav className="mobile-tabs">{canManage ? <><button onClick={() => navigate('dashboard')}>◉<span>Visão geral</span></button><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('messages')}>◌<span>Chat</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></> : <><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('routes')}>↗<span>Percursos</span></button><button onClick={() => navigate('layouts')}>▧<span>Layouts</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></>}</nav> : <nav className="mobile-tabs"><button onClick={() => navigate('guide')}>⌂<span>Museu</span></button><button onClick={() => navigate('guide-room')}>⌕<span>Explorar</span></button><button onClick={() => navigate('guide-qr')}>▣<span>Ler QR</span></button><button onClick={visitorToken ? () => navigate('guide') : startVisit}>◉<span>Visita</span></button><button onClick={() => navigate('login')}>•••<span>Mais</span></button></nav>}
+      <UltronSaving active={pendingWrites > 0} message={savingMessage} />
     </div>
   )
 }

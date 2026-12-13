@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import QRCode from 'react-qr-code'
 import Eyebrow from '../../common/Eyebrow'
 import { api } from '../../../services/api'
@@ -19,6 +19,8 @@ function ResourcePage({ resource, token, role, notify }) {
   const [rooms, setRooms] = useState([])
   const [catalogPoints, setCatalogPoints] = useState([])
   const [form, setForm] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [error, setError] = useState('')
   const [qrUrl, setQrUrl] = useState('')
   const [qrPointTitle, setQrPointTitle] = useState('')
@@ -62,6 +64,7 @@ function ResourcePage({ resource, token, role, notify }) {
   }, [needsPoints, sessionToken])
   async function save(event) {
     event.preventDefault()
+    if (savingRef.current) return
     setError('')
     try {
       const formValues = { ...form }
@@ -70,11 +73,16 @@ function ResourcePage({ resource, token, role, notify }) {
         setError('Seleciona pelo menos um ponto para o percurso.')
         return
       }
+      savingRef.current = true
+      setSaving(true)
       const values = resource.payload ? resource.payload(formValues) : formValues
       const path = resource.endpoint + (form._id ? `/${form._id}` : '')
       await api(path, { token: sessionToken, method: form._id ? 'PATCH' : 'POST', body: values })
       setForm(null); notify('Alterações guardadas com sucesso.'); load()
-    } catch (err) { setError(err.message) }
+    } catch (err) { setError(err.message) } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
   }
   async function changePublication(row) {
     const published = row.estadoPublicacao === 'publicado'
@@ -185,7 +193,7 @@ function ResourcePage({ resource, token, role, notify }) {
                     type === 'points' ? <PointSequenceField points={catalogPoints} value={form[key]} onChange={(value) => setForm({ ...form, [key]: value })} /> :
                       <input type={key === 'video' ? 'url' : 'text'} placeholder={key === 'video' ? 'https://…' : ''} required={key !== 'video' && key !== 'documentos' && key !== 'ordemSecoes' && key !== 'secoesAtivas'} value={Array.isArray(form[key]) ? form[key].join(', ') : form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />}
           </label>)}
-          <button className="primary wide">Guardar rascunho</button>
+          <button className="primary wide" disabled={saving}>{saving ? 'A guardar…' : 'Guardar rascunho'}</button>
         </form>
       </div>}
     </section>

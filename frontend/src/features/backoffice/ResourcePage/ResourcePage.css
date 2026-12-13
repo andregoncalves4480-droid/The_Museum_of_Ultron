@@ -39,6 +39,24 @@ select:focus {
   border-color: var(--red);
 }
 
+input[type='file'] {
+  min-height: 76px;
+  padding: 18px 12px;
+  border-style: dashed;
+  cursor: pointer;
+}
+
+input[type='file']::file-selector-button {
+  margin-right: 10px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  color: var(--ink);
+  font: 700 11px var(--sans);
+  cursor: pointer;
+}
+
 .filter-row label {
   width: min(360px, 100%);
 }
@@ -120,22 +138,23 @@ td {
 }
 
 .actions {
-  display: flex;
-  min-width: 220px;
-  max-width: 340px;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
+  min-width: 270px;
+  max-width: 360px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: 6px;
 }
 
 .actions .small-button {
-  flex: 0 0 auto;
+  width: 100%;
+  white-space: nowrap;
 }
 
 .actions select {
   width: auto;
   min-width: 150px;
-  flex: 0 1 190px;
+  grid-column: 1 / -1;
 }
 
 .table-scroll-hint {

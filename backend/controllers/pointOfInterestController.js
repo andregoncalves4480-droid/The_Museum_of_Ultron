@@ -5,6 +5,7 @@ const Room = require('../models/Room');
 const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
+const deleteImageAsset = require('../utils/deleteImageAsset');
 
 const linkHttpValido = (valor) => {
     if (!valor) return true;
@@ -642,6 +643,7 @@ const removerImagem = async (req, res, next) => {
 
 // Eliminar imagem do servidor
 const eliminarImagem = (caminhoImagem) => {
+    deleteImageAsset(caminhoImagem);
     if (!caminhoImagem || !caminhoImagem.startsWith('images/points/')) {
         return;
     }

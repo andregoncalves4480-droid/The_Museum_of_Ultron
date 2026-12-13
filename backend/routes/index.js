@@ -14,8 +14,10 @@ const orderRoutes = require('./orderRoutes');
 const satisfactionRoutes = require('./satisfactionRoutes');
 const visitorMessageRoutes = require('./visitorMessageRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
+const { consultarImagem } = require('../controllers/mediaController');
 
 function mountRoutes(app) {
+    app.get('/api/media/:id', consultarImagem);
     app.use('/api/auth', authRoutes);
     app.use('/api/users', userRoutes);
     app.use('/api/admin', adminRoutes);

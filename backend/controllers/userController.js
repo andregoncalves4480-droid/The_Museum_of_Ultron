@@ -4,6 +4,7 @@ const bcrypt = require('bcrypt');
 const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
+const deleteImageAsset = require('../utils/deleteImageAsset');
 // Consultar o próprio perfil
 const consultarPerfil = async (req, res) => {
     try {
@@ -296,6 +297,7 @@ const removerFotoPerfil = async (req, res) => {
 };
 // Eliminar fotografia do servidor
 const eliminarImagem = (caminhoImagem) => {
+    deleteImageAsset(caminhoImagem);
     if (!caminhoImagem || !caminhoImagem.startsWith('images/profiles/')) {
         return;
     }

@@ -1,6 +1,5 @@
 
-const fs = require('fs').promises;
-const path = require('path');
+const ImageAsset = require('../models/ImageAsset');
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -46,13 +45,7 @@ module.exports = async (req, pasta = 'profiles') => {
         throw invalidImage('O conteúdo do ficheiro não corresponde a uma imagem PNG, JPEG ou WebP válida.');
     }
 
-    const nomeImagem = `${Date.now()}-${Math.random()
-        .toString(16)
-        .slice(2)}.${extensao}`;
-    const caminhoRelativo = `images/${pasta}/${nomeImagem}`;
-    const caminhoCompleto = path.join(__dirname, '..', caminhoRelativo);
-    await fs.mkdir(path.dirname(caminhoCompleto), { recursive: true });
-    await fs.writeFile(caminhoCompleto, imageBuffer);
-
-    return caminhoRelativo;
+    const contentType = extensao === 'jpg' ? 'image/jpeg' : `image/${extensao}`;
+    const asset = await ImageAsset.create({ contentType, dataBase64: imageBuffer.toString('base64') });
+    return `/api/media/${asset._id}`;
 };

@@ -5,8 +5,10 @@ const PointOfInterest = require('../models/PointOfInterest');
 const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
+const deleteImageAsset = require('../utils/deleteImageAsset');
 
 const eliminarImagemSala = (caminho) => {
+    deleteImageAsset(caminho);
     if (!caminho || !caminho.startsWith('images/rooms/')) return;
     const ficheiro = path.join(__dirname, '..', caminho);
     if (fs.existsSync(ficheiro)) fs.unlinkSync(ficheiro);

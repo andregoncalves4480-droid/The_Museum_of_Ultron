@@ -4,6 +4,7 @@ const DEFAULT_IMAGE = '/Ultron%20Core.jpeg'
 function imageUrl(value) {
   if (!value || typeof value !== 'string') return DEFAULT_IMAGE
   if (/^(https?:|data:|blob:)/i.test(value)) return value
+  if (value.startsWith('/api/media/')) return `${API_BASE_URL}${value}`
   const cleanPath = value.replace(/^\/+/, '')
   const imagePath = `/${cleanPath.startsWith('images/') ? cleanPath : `images/${cleanPath}`}`
   return `${API_BASE_URL}${imagePath}`

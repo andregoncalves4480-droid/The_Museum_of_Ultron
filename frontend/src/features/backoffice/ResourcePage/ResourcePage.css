@@ -139,27 +139,28 @@ td {
 
 .actions {
   display: flex;
-  min-width: 190px;
-  max-width: 220px;
-  flex-direction: column;
-  align-items: stretch;
+  min-width: 250px;
+  max-width: 360px;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .actions .small-button {
-  width: 100%;
-  min-height: 38px;
-  white-space: normal;
-  text-align: left;
+  width: auto;
+  min-height: 34px;
+  padding: 7px 9px;
+  white-space: nowrap;
+  text-align: center;
 }
 
 .actions select {
-  width: 100%;
+  width: auto;
   min-width: 0;
 }
 
 td.actions {
-  min-width: 220px;
+  min-width: 250px;
   vertical-align: top;
 }
 

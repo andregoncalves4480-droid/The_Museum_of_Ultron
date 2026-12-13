@@ -146,10 +146,10 @@ function ResourcePage({ resource, token, role, notify }) {
                   ordemSecoes: Array.isArray(row.ordemSecoes) ? row.ordemSecoes.join(',') : row.ordemSecoes,
                   secoesAtivas: Array.isArray(row.secoesAtivas) ? row.secoesAtivas.join(',') : row.secoesAtivas,
                   documentos: Array.isArray(row.documentos) ? row.documentos.join(',') : row.documentos,
-                }) }}>Editar</button>
-                {isPoints && <button className="small-button" onClick={() => generatePointQR(row)}>Ver / gerar QR</button>}
-                {canPublish && <button className="small-button" onClick={() => changePublication(row)}>{row.estadoPublicacao === 'publicado' ? 'Despublicar' : 'Publicar'}</button>}
-                {canPublish && <button className="small-button danger-text" onClick={() => remove(row)}>Remover</button>}
+                }) }}>✎ Editar</button>
+                {isPoints && <button className="small-button" title="Ver ou gerar QR" onClick={() => generatePointQR(row)}>▣ QR</button>}
+                {canPublish && <button className="small-button" onClick={() => changePublication(row)}>{row.estadoPublicacao === 'publicado' ? '◌ Despublicar' : '● Publicar'}</button>}
+                {canPublish && <button className="small-button danger-text" onClick={() => remove(row)}>× Remover</button>}
               </>}
             </td>
           </tr>)}</tbody>

@@ -491,7 +491,7 @@ const seedDemo = async () => {
             administrador
         );
 
-        await criarPercursos(
+        const percursos = await criarPercursos(
             pontos,
             administrador
         );

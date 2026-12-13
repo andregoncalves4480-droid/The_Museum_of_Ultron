@@ -1,0 +1,27 @@
+import { useState } from 'react'
+import { Scanner } from '@yudiel/react-qr-scanner'
+import './QRReader.css'
+
+function QRReader({ onRead }) {
+  const [error, setError] = useState('')
+  async function readPhoto(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!('BarcodeDetector' in window)) {
+      setError('A leitura de fotografias não é suportada neste navegador. Use a câmara ou tente Chrome/Android.')
+      return
+    }
+    try {
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+      const bitmap = await createImageBitmap(file)
+      const codes = await detector.detect(bitmap)
+      bitmap.close()
+      if (!codes[0]?.rawValue) throw new Error('Não foi encontrado um QR Code nessa fotografia.')
+      onRead(codes[0].rawValue)
+      setError('')
+    } catch (err) { setError(err.message || 'Não foi possível ler a fotografia.') }
+    event.target.value = ''
+  }
+  return <section className="qr-reader"><Scanner constraints={{ facingMode: 'environment' }} formats={['qr_code']} scanDelay={300} onScan={(codes) => { if (codes[0]?.rawValue) onRead(codes[0].rawValue) }} onError={() => setError('Não foi possível aceder à câmara. Permite o acesso nas definições do navegador.')} /><label className="secondary qr-photo">Tirar fotografia ou escolher imagem<input type="file" accept="image/*" capture="environment" onChange={readPhoto} /></label>{error && <p className="error-box" role="alert">{error}</p>}</section>
+}
+export default QRReader

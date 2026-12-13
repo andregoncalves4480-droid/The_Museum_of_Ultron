@@ -1,0 +1,831 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API do Museu Ultron Core",
+    "version": "1.0.0",
+    "description": "API Node.js/Express para o backoffice e guia público do museu. Os caminhos abaixo são relativos ao prefixo /api."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Autenticação"
+    },
+    {
+      "name": "Visitantes"
+    },
+    {
+      "name": "Conteúdos"
+    },
+    {
+      "name": "Gamificação"
+    },
+    {
+      "name": "Loja"
+    },
+    {
+      "name": "Gestão"
+    }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Registar um colaborador pendente de aprovação",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "nome": "Ana Silva",
+                "username": "ana.silva",
+                "email": "ana@example.pt",
+                "password": "ExemploSeguro123"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Registo"
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "201": {
+          "description": "Conta criada, a aguardar aprovação."
+        },
+        "400": {
+          "$ref": "#/components/responses/ErroPedido"
+        },
+        "409": {
+          "description": "Email ou username já registado."
+        }
+      }
+    }
+  },
+  "/auth/login": {
+    "post": {
+      "tags": [
+        "Autenticação"
+      ],
+      "summary": "Autenticar com username ou email e password",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "example": {
+              "username": "gestor",
+              "password": "MuseuDemo2026!"
+            },
+            "schema": {
+              "type": "object",
+              "required": [
+                "password"
+              ],
+              "properties": {
+                "username": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email"
+                },
+                "password": {
+                  "type": "string",
+                  "format": "password"
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "Token JWT e perfil do utilizador."
+        },
+        "401": {
+          "description": "Credenciais inválidas."
+        },
+        "403": {
+          "description": "Conta pendente, inativa ou sem perfil."
+        }
+      }
+    }
+  },
+  "/auth/me": {
+    "get": {
+      "tags": [
+        "Autenticação"
+      ],
+      "summary": "Consultar a sessão autenticada",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Utilizador autenticado."
+        },
+        "401": {
+          "$ref": "#/components/responses/ErroAutenticacao"
+        }
+      }
+    }
+  },
+  "/visitors/iniciar": {
+    "post": {
+      "tags": [
+        "Visitantes"
+      ],
+      "summary": "Iniciar uma visita anónima",
+      "responses": {
+        "201": {
+          "description": "Sessão e token de visitante, válido por 24 horas."
+        },
+        "500": {
+          "$ref": "#/components/responses/ErroServidor"
+        }
+      }
+    }
+  },
+  "/museum": {
+    "get": {
+      "tags": [
+        "Conteúdos"
+      ],
+      "summary": "Consultar a configuração pública do museu",
+      "responses": {
+        "200": {
+          "description": "Nome, descrição, contactos, horário e imagem."
+        },
+        "404": {
+          "description": "Configuração não encontrada."
+        }
+      }
+    },
+    "put": {
+      "tags": [
+        "Conteúdos"
+      ],
+      "summary": "Atualizar configuração do museu (administrador)",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "example": {
+              "nome": "Museu Ultron Core",
+              "email": "info@museu.pt",
+              "horario": "Terça a domingo, 10:00–18:00"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "morada": {
+                  "type": "string"
+                },
+                "telefone": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email"
+                },
+                "website": {
+                  "type": "string"
+                },
+                "horario": {
+                  "type": "string"
+                },
+                "precoEntrada": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "imagem": {
+                  "type": "string"
+                },
+                "base64image": {
+                  "type": "string",
+                  "description": "Imagem PNG, JPEG ou WebP em data URI."
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "Configuração atualizada."
+        },
+        "400": {
+          "$ref": "#/components/responses/ErroPedido"
+        },
+        "403": {
+          "$ref": "#/components/responses/ErroAutorizacao"
+        }
+      }
+    }
+  },
+  "/rooms/publicadas": {
+    "get": {
+      "tags": [
+        "Conteúdos"
+      ],
+      "summary": "Listar salas publicadas",
+      "responses": {
+        "200": {
+          "description": "Lista pública de salas."
+        }
+      }
+    }
+  },
+  "/rooms": {
+    "get": {
+      "tags": [
+        "Conteúdos"
+      ],
+      "summary": "Listar salas do backoffice",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Pagina"
+        },
+        {
+          "$ref": "#/components/parameters/Limite"
+        },
+        {
+          "name": "pesquisa",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Lista paginada de salas."
+        },
+        "401": {
+          "$ref": "#/components/responses/ErroAutenticacao"
+        }
+      }
+    },
+    "post": {
+      "tags": [
+        "Conteúdos"
+      ],
+      "summary": "Criar sala como rascunho",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "example": {
+              "nome": "Sala de História",
+              "descricao": "Uma viagem pelo passado.",
+              "piso": 1
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Sala"
+            }
+          }
+        }
+      },
+      "responses": {
+        "201": {
+          "description": "Sala criada."
+        },
+        "400": {
+          "$ref": "#/components/responses/ErroPedido"
+        },
+        "403": {
+          "$ref": "#/components/responses/ErroAutorizacao"
+        }
+      }
+    }
+  },
+  "/points-of-interest/publicadas": {
+    "get": {
+      "tags": [
+        "Conteúdos"
+      ],
+      "summary": "Pesquisar pontos publicados",
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Pagina"
+        },
+        {
+          "$ref": "#/components/parameters/Limite"
+        },
+        {
+          "name": "sala",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "categoria",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "pesquisa",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Resultados publicados, sem conteúdos em rascunho."
+        },
+        "400": {
+          "$ref": "#/components/responses/ErroPedido"
+        }
+      }
+    }
+  },
+  "/challenges/publicados": {
+    "get": {
+      "tags": [
+        "Gamificação"
+      ],
+      "summary": "Listar desafios disponíveis sem revelar a resposta correta",
+      "responses": {
+        "200": {
+          "description": "Desafios associados a pontos publicados."
+        }
+      }
+    }
+  },
+  "/challenges/{id}/responder": {
+    "post": {
+      "tags": [
+        "Gamificação"
+      ],
+      "summary": "Submeter uma resposta (uma tentativa por sessão)",
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "security": [
+        {
+          "visitorToken": []
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "example": {
+              "respostaEscolhida": 1
+            },
+            "schema": {
+              "type": "object",
+              "required": [
+                "respostaEscolhida"
+              ],
+              "properties": {
+                "respostaEscolhida": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "201": {
+          "description": "Resultado e pontuação atribuída."
+        },
+        "400": {
+          "$ref": "#/components/responses/ErroPedido"
+        },
+        "404": {
+          "description": "Desafio ou ponto não publicado."
+        },
+        "409": {
+          "description": "A sessão já respondeu a este desafio."
+        }
+      }
+    }
+  },
+  "/products/publicados": {
+    "get": {
+      "tags": [
+        "Loja"
+      ],
+      "summary": "Listar produtos disponíveis",
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Pagina"
+        },
+        {
+          "$ref": "#/components/parameters/Limite"
+        },
+        {
+          "name": "pesquisa",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "categoria",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "precoMin",
+          "in": "query",
+          "schema": {
+            "type": "number"
+          }
+        },
+        {
+          "name": "precoMax",
+          "in": "query",
+          "schema": {
+            "type": "number"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Produtos publicados com preço e stock."
+        }
+      }
+    }
+  },
+  "/orders/checkout": {
+    "post": {
+      "tags": [
+        "Loja"
+      ],
+      "summary": "Confirmar compra simulada e reservar stock",
+      "security": [
+        {
+          "visitorToken": []
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "example": {
+              "nome": "Joana Costa",
+              "email": "joana@example.pt",
+              "produtos": [
+                {
+                  "produto": "507f1f77bcf86cd799439011",
+                  "quantidade": 2
+                }
+              ]
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Checkout"
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Encomenda confirmada e stock atualizado."
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroPedido"
+          },
+          "401": {
+            "$ref": "#/components/responses/ErroAutenticacao"
+          }
+        }
+      }
+    },
+    "/orders/minhas": {
+      "get": {
+        "tags": [
+          "Loja"
+        ],
+        "summary": "Consultar encomendas da sessão visitante",
+        "security": [
+          {
+            "visitorToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Encomendas associadas à visita atual."
+          },
+          "401": {
+            "$ref": "#/components/responses/ErroAutenticacao"
+          }
+        }
+      }
+    },
+    "/satisfaction": {
+      "post": {
+        "tags": [
+          "Visitantes"
+        ],
+        "summary": "Enviar avaliação (uma resposta por sessão)",
+        "security": [
+          {
+            "visitorToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "avaliacaoGeral": 5,
+                "clarezaInformacao": 4,
+                "comentario": "Uma visita excelente."
+              },
+              "schema": {
+                "type": "object",
+                "required": [
+                  "avaliacaoGeral",
+                  "clarezaInformacao"
+                ],
+                "properties": {
+                  "avaliacaoGeral": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "clarezaInformacao": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "comentario": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Avaliação guardada."
+          },
+          "400": {
+            "$ref": "#/components/responses/ErroPedido"
+          },
+          "409": {
+            "description": "Já existe uma avaliação para esta sessão."
+          }
+        }
+      }
+    },
+    "/dashboard/resumo": {
+      "get": {
+        "tags": [
+          "Gestão"
+        ],
+        "summary": "Consultar indicadores do museu",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dataInicio",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "dataFim",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visitas, percursos, encomendas e satisfação."
+          },
+          "403": {
+            "$ref": "#/components/responses/ErroAutorizacao"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "visitorToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token emitido por POST /visitors/iniciar."
+      }
+    },
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Pagina": {
+        "name": "pagina",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      "Limite": {
+        "name": "limite",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 10
+        }
+      }
+    },
+    "schemas": {
+      "Registo": {
+        "type": "object",
+        "required": [
+          "nome",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 30
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "Sala": {
+        "type": "object",
+        "required": [
+          "nome",
+          "descricao"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "piso": {
+            "type": "integer"
+          },
+          "imagem": {
+            "type": "string",
+            "nullable": true,
+            "description": "Caminho da imagem guardada."
+          },
+          "base64image": {
+            "type": "string",
+            "description": "Imagem PNG, JPEG ou WebP em data URI para upload."
+          }
+        }
+      },
+      "Checkout": {
+        "type": "object",
+        "required": [
+          "nome",
+          "email",
+          "produtos"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "produtos": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "produto",
+                "quantidade"
+              ],
+              "properties": {
+                "produto": {
+                  "type": "string"
+                },
+                "quantidade": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "ErroPedido": {
+        "description": "Pedido inválido ou parâmetros incorretos.",
+        "content": {
+          "application/json": {
+            "example": {
+              "mensagem": "Existem produtos ou quantidades inválidas."
+            }
+          }
+        }
+      },
+      "ErroAutenticacao": {
+        "description": "Token ausente, inválido ou expirado.",
+        "content": {
+          "application/json": {
+            "example": {
+              "mensagem": "Token inválido ou expirado."
+            }
+          }
+        }
+      },
+      "ErroAutorizacao": {
+        "description": "O perfil autenticado não tem permissão para esta operação.",
+        "content": {
+          "application/json": {
+            "example": {
+              "mensagem": "Não tens permissões para aceder a esta funcionalidade."
+            }
+          }
+        }
+      },
+      "ErroServidor": {
+        "description": "Erro inesperado no servidor.",
+        "content": {
+          "application/json": {
+            "example": {
+              "mensagem": "Erro ao iniciar visita."
+            }
+          }
+        }
+      }
+    }
+  }
+}

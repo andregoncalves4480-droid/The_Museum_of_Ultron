@@ -1,0 +1,187 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const Challenge = require('../models/Challenge');
+const ChallengeAttempt = require('../models/ChallengeAttempt');
+const PointOfInterest = require('../models/PointOfInterest');
+const Product = require('../models/Product');
+const QRPointOfInterest = require('../models/QRPointOfInterest');
+const { login } = require('../controllers/authController');
+const { responderDesafio } = require('../controllers/challengeController');
+const { finalizarCompra } = require('../controllers/orderController');
+const { consultarPontoQRPointOfInterest } = require('../controllers/qrPointOfInterestController');
+const verificarTipo = require('../middleware/roleMiddleware');
+
+const id = '507f1f77bcf86cd799439011';
+
+function criarResposta() {
+    return {
+        statusCode: 200,
+        body: null,
+        status(codigo) {
+            this.statusCode = codigo;
+            return this;
+        },
+        json(dados) {
+            this.body = dados;
+            return this;
+        }
+    };
+}
+
+test('login aceita username e valida a password antes de emitir JWT', async (t) => {
+    const utilizador = {
+        _id: id,
+        nome: 'Gestor',
+        username: 'gestor',
+        email: 'gestor@museu.pt',
+        estado: 'ativo',
+        role: { nome: 'gestor' },
+        password: 'hash'
+    };
+    let filtro;
+
+    t.mock.method(User, 'findOne', (consulta) => {
+        filtro = consulta;
+        return { populate: async () => utilizador };
+    });
+    t.mock.method(bcrypt, 'compare', async () => true);
+    t.mock.method(jwt, 'sign', () => 'jwt-demo');
+
+    const resposta = criarResposta();
+    await login(
+        { body: { username: 'gestor', password: 'secret' } },
+        resposta
+    );
+
+    assert.deepEqual(filtro.$or, [
+        { email: 'gestor' },
+        { username: 'gestor' }
+    ]);
+    assert.equal(resposta.statusCode, 200);
+    assert.equal(resposta.body.token, 'jwt-demo');
+    assert.equal(resposta.body.utilizador.role, 'gestor');
+});
+
+test('middleware de perfil bloqueia quem não tem a permissão necessária', () => {
+    const resposta = criarResposta();
+    let continuou = false;
+
+    verificarTipo('administrador')(
+        { utilizador: { role: 'utilizador' } },
+        resposta,
+        () => { continuou = true; }
+    );
+
+    assert.equal(resposta.statusCode, 403);
+    assert.equal(continuou, false);
+});
+
+test('ponto em rascunho não é apresentado pela rota pública de QR', async (t) => {
+    t.mock.method(QRPointOfInterest, 'findOne', () => ({
+        populate: async () => ({
+            ponto: { estadoPublicacao: 'rascunho' }
+        })
+    }));
+
+    const resposta = criarResposta();
+    await consultarPontoQRPointOfInterest(
+        { params: { token: 'qr-token' } },
+        resposta
+    );
+
+    assert.equal(resposta.statusCode, 403);
+    assert.match(resposta.body.mensagem, /ainda não está disponível/i);
+});
+
+test('uma resposta repetida a um desafio não cria nova tentativa', async (t) => {
+    const tentativaExistente = { correta: true, pontosObtidos: 5 };
+    let tentativaCriada = false;
+
+    t.mock.method(Challenge, 'findOne', async () => ({
+        _id: id,
+        pontoInteresse: id,
+        opcoes: ['A', 'B'],
+        respostaCorreta: 0,
+        pontos: 5,
+        estadoPublicacao: 'publicado'
+    }));
+    t.mock.method(PointOfInterest, 'findById', async () => ({
+        estadoPublicacao: 'publicado'
+    }));
+    t.mock.method(ChallengeAttempt, 'findOne', async () => tentativaExistente);
+    t.mock.method(ChallengeAttempt, 'create', async () => {
+        tentativaCriada = true;
+    });
+
+    const resposta = criarResposta();
+    await responderDesafio(
+        {
+            params: { id },
+            body: { respostaEscolhida: 0 },
+            sessaoVisitante: { id }
+        },
+        resposta,
+        (error) => { throw error; }
+    );
+
+    assert.equal(resposta.statusCode, 409);
+    assert.equal(resposta.body.pontosObtidos, 5);
+    assert.equal(tentativaCriada, false);
+});
+
+test('checkout rejeita email inválido antes de aceder ao stock', async (t) => {
+    let stockConsultado = false;
+    t.mock.method(Product, 'findOneAndUpdate', async () => {
+        stockConsultado = true;
+        return null;
+    });
+
+    const resposta = criarResposta();
+    await finalizarCompra(
+        {
+            body: {
+                nome: 'Visitante',
+                email: 'email-invalido',
+                produtos: [{ produto: id, quantidade: 1 }]
+            },
+            sessaoVisitante: { id },
+            app: { get: () => null }
+        },
+        resposta,
+        (error) => { throw error; }
+    );
+
+    assert.equal(resposta.statusCode, 400);
+    assert.equal(stockConsultado, false);
+});
+
+test('checkout reserva stock apenas quando a quantidade pedida está disponível', async (t) => {
+    let filtroStock;
+    t.mock.method(Product, 'findOneAndUpdate', async (filtro) => {
+        filtroStock = filtro.stock;
+        return null;
+    });
+
+    const resposta = criarResposta();
+    await finalizarCompra(
+        {
+            body: {
+                nome: 'Visitante',
+                email: 'visitante@example.pt',
+                produtos: [{ produto: id, quantidade: 3 }]
+            },
+            sessaoVisitante: { id },
+            app: { get: () => null }
+        },
+        resposta,
+        (error) => { throw error; }
+    );
+
+    assert.equal(filtroStock.$gte, 3);
+    assert.equal(resposta.statusCode, 400);
+    assert.match(resposta.body.mensagem, /stock insuficiente/i);
+});

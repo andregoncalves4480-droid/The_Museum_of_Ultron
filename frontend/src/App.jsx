@@ -1,0 +1,288 @@
+import { useContext, useEffect, useRef, useState } from 'react'
+import { api } from './services/api'
+import { navigation, resources } from './config/resources'
+import { ThemeProvider } from './context/ThemeContext'
+import { ThemeContext } from './context/theme'
+import { GuidePage, QRPointPage } from './features/guide/GuidePage'
+import { LoginPage, RegisterPage, QRLoginPage } from './features/auth'
+import { ProfilePage } from './features/account'
+import { DashboardPage, ResourcePage, SatisfactionPage, MuseumPage, AccountsPage, MessagesPage } from './features/backoffice'
+import './styles/AppShell.css'
+import './styles/Common.css'
+import './styles/Responsive.css'
+import Eyebrow from './features/common/Eyebrow'
+
+function App() {
+  return <ThemeProvider><MuseumApp /></ThemeProvider>
+}
+
+function MuseumApp() {
+  const { theme, toggleTheme } = useContext(ThemeContext)
+  const [screen, setScreen] = useState(() => location.hash.slice(1) || 'guide')
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('museu-user') || 'null'))
+  const [token, setToken] = useState(() => localStorage.getItem('museu-token'))
+  const [visitorToken, setVisitorToken] = useState(() => localStorage.getItem('museu-visitor-token'))
+  const [notice, setNotice] = useState('')
+  const [noticeTarget, setNoticeTarget] = useState(null)
+  const [cart, setCart] = useState([])
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(() => window.innerWidth > 720)
+  const desktopViewport = useRef(window.innerWidth > 720)
+  const logoutStarted = useRef(false)
+  const previousScreen = useRef(screen)
+  const screenHistory = useRef([])
+  const guideReturnScreen = useRef(token ? 'dashboard' : 'login')
+
+  useEffect(() => {
+    const change = () => {
+      const next = window.location.hash.slice(1) || 'guide'
+      const previous = previousScreen.current
+      if (next.startsWith('guide') && !previous.startsWith('guide')) guideReturnScreen.current = previous
+      const historyIndex = screenHistory.current.lastIndexOf(next)
+      if (historyIndex >= 0) screenHistory.current = screenHistory.current.slice(0, historyIndex)
+      else if (next !== previous) screenHistory.current.push(previous)
+      previousScreen.current = next
+      setScreen(next)
+    }
+    window.addEventListener('popstate', change)
+    window.addEventListener('hashchange', change)
+    if (token) api('/auth/me', { token }).then((data) => {
+      const currentUser = data.utilizador
+      setUser(currentUser)
+      localStorage.setItem('museu-user', JSON.stringify(currentUser))
+    }).catch(() => {
+      localStorage.removeItem('museu-token')
+      localStorage.removeItem('museu-user')
+      setToken(null)
+      setUser(null)
+      setScreen('guide')
+    })
+    return () => {
+      window.removeEventListener('popstate', change)
+      window.removeEventListener('hashchange', change)
+    }
+  // The token is read once on mount; login/logout explicitly refreshes it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const updateMenuForViewport = () => {
+      const isDesktop = window.innerWidth > 720
+      if (isDesktop !== desktopViewport.current) {
+        desktopViewport.current = isDesktop
+        setMenuOpen(isDesktop)
+      }
+    }
+    window.addEventListener('resize', updateMenuForViewport)
+    return () => window.removeEventListener('resize', updateMenuForViewport)
+  }, [])
+
+  useEffect(() => {
+    if (screen.startsWith('guide') && !previousScreen.current.startsWith('guide')) {
+      guideReturnScreen.current = previousScreen.current
+    }
+    previousScreen.current = screen
+  }, [screen])
+
+  useEffect(() => {
+    if (!notice) return undefined
+    const timeout = window.setTimeout(() => setNotice(''), 4500)
+    return () => window.clearTimeout(timeout)
+  }, [notice])
+
+  useEffect(() => {
+    if (!token && !visitorToken) return undefined
+    let active = true
+    let firstPoll = true
+    let lastConversationDates = new Map()
+    let lastOrderStates = new Map()
+    let lastVisitorMessage = null
+    let failureShown = false
+
+    async function checkNotifications() {
+      try {
+        if (token && ['administrador', 'gestor'].includes(user?.role)) {
+          const [conversationData, orderData] = await Promise.all([
+            api('/messages/conversas?pagina=1&limite=50', { token }),
+            api('/orders?pagina=1&limite=10', { token }),
+          ])
+          const conversations = conversationData.conversas || []
+          const orders = orderData.encomendas || []
+          if (!firstPoll) {
+            const newMessage = conversations.find((conversation) =>
+              conversation.remetenteUltimaMensagem === 'visitante' &&
+              conversation.mensagensNaoLidas > 0 &&
+              lastConversationDates.get(String(conversation._id)) !== conversation.dataUltimaMensagem
+            )
+            const newOrder = orders.find((order) => !lastOrderStates.has(String(order._id)))
+            if (newMessage) {
+              setNotice('Chegou uma nova mensagem de visitante.')
+              setNoticeTarget(() => () => openScreen('messages'))
+            } else if (newOrder) {
+              setNotice('Foi recebida uma nova encomenda.')
+              setNoticeTarget(() => () => openScreen('orders'))
+            }
+          }
+          lastConversationDates = new Map(conversations.map((conversation) => [String(conversation._id), conversation.dataUltimaMensagem]))
+          lastOrderStates = new Map(orders.map((order) => [String(order._id), order.estado]))
+        }
+        if (visitorToken) {
+          const [messageData, orderData] = await Promise.all([
+            api('/messages/visitante?pagina=1&limite=50', { token: visitorToken }),
+            api('/orders/minhas?pagina=1&limite=50', { token: visitorToken }),
+          ])
+          const newMessages = messageData.mensagens || []
+          const orders = orderData.encomendas || []
+          const latestMuseumMessage = [...newMessages].reverse().find((message) => message.remetente === 'museu')
+          if (!firstPoll && latestMuseumMessage && latestMuseumMessage._id !== lastVisitorMessage) {
+            setNotice('A equipa do museu respondeu à sua mensagem.')
+            setNoticeTarget(() => () => openScreen('guide-chat'))
+          }
+          if (!firstPoll && orders.some((order) => order.estado === 'pronto' && lastOrderStates.get(String(order._id)) !== 'pronto')) {
+            setNotice('A sua encomenda está pronta para levantamento.')
+            setNoticeTarget(() => () => openScreen('guide-orders'))
+          }
+          lastVisitorMessage = latestMuseumMessage?._id || lastVisitorMessage
+          lastOrderStates = new Map(orders.map((order) => [String(order._id), order.estado]))
+        }
+        firstPoll = false
+        failureShown = false
+      } catch (error) {
+        if (active && !failureShown) {
+          setNotice(`Não foi possível verificar notificações: ${error.message}`)
+          failureShown = true
+        }
+      }
+    }
+
+    function openScreen(next) {
+      window.history.pushState(null, '', `#${next}`)
+      setScreen(next)
+    }
+
+    checkNotifications()
+    const timer = window.setInterval(checkNotifications, 15000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [token, visitorToken, user?.role])
+
+  function navigate(next) {
+    if (next === screen) return
+    if (window.innerWidth <= 720) setMenuOpen(false)
+    if (next.startsWith('guide') && !screen.startsWith('guide')) guideReturnScreen.current = screen
+    screenHistory.current.push(screen)
+    window.history.pushState(null, '', `#${next}`)
+    previousScreen.current = next
+    setScreen(next)
+  }
+
+  function goBack() {
+    const previous = screenHistory.current.pop()
+    if (previous) {
+      window.history.pushState(null, '', `#${previous}`)
+      previousScreen.current = previous
+      setScreen(previous)
+      return
+    }
+    const fallback = screen.startsWith('qr-point=')
+      ? 'guide'
+      : screen.startsWith('guide') ? guideReturnScreen.current
+      : token ? 'dashboard' : 'guide'
+    navigate(fallback === screen ? (token ? 'dashboard' : 'guide') : fallback)
+  }
+
+  function notify(message) {
+    setNotice(message)
+    setNoticeTarget(null)
+  }
+
+  async function signOut() {
+    if (logoutStarted.current) return
+    logoutStarted.current = true
+    setLoggingOut(true)
+    let logoutError = ''
+    try {
+      if (token) await api('/auth/logout', { token, method: 'POST' })
+    } catch (error) {
+      logoutError = error.message
+    } finally {
+      localStorage.removeItem('museu-token')
+      localStorage.removeItem('museu-user')
+      setToken(null)
+      setUser(null)
+      setLoggingOut(false)
+      logoutStarted.current = false
+      navigate('guide')
+    }
+    if (logoutError) setNotice(`Sessão terminada neste dispositivo. O servidor não confirmou a revogação: ${logoutError}`)
+  }
+
+  async function startVisit() {
+    try {
+      const data = await api('/visitors/iniciar', { method: 'POST' })
+      localStorage.setItem('museu-visitor-token', data.visitorToken)
+      setVisitorToken(data.visitorToken)
+      setNotice('A visita foi iniciada. O progresso fica guardado neste dispositivo.')
+      return data.visitorToken
+    } catch (error) { setNotice(error.message) }
+    return null
+  }
+
+  const role = user?.role
+  const isStaff = Boolean(user && token)
+  const canManage = ['administrador', 'gestor'].includes(role)
+  const isGuideScreen = screen.startsWith('guide')
+  const showStaffMenu = isStaff && !isGuideScreen && !['login', 'register', 'qr'].includes(screen)
+  const goBackoffice = (key = 'dashboard') => isStaff ? navigate(key) : navigate('login')
+
+  return (
+    <div className={`app-shell ${showStaffMenu ? `backoffice ${menuOpen ? '' : 'menu-collapsed'}` : 'visitor'}`}>
+      {showStaffMenu && <button className="menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="backoffice-menu" aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} title={menuOpen ? 'Fechar menu' : 'Abrir menu'}><span aria-hidden="true">{menuOpen ? '×' : '☰'}</span></button>}
+      {showStaffMenu && menuOpen && <button className="menu-backdrop" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} />}
+      {showStaffMenu ? (
+        <aside className={`sidebar ${menuOpen ? 'menu-drawer-open' : ''}`} id="backoffice-menu">
+          <div className="sidebar-heading"><a className="brand" href="#dashboard" onClick={() => { if (window.innerWidth <= 720) setMenuOpen(false) }}><img className="brand-mark" src="/Ultron%20Core.jpeg" alt="" /><span><b>Ultron Core</b><small>MUSEU DA IA</small></span></a><button className="sidebar-menu-close" onClick={() => setMenuOpen(false)} aria-label="Fechar menu">×</button></div>
+          <p className="nav-caption">ESPAÇO DE GESTÃO</p>
+          {navigation.filter(([key]) => role === 'utilizador' ? ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(key) : key !== 'accounts' || role === 'administrador').map(([key, label, icon]) => <button className={`nav-link ${screen === key ? 'selected' : ''}`} key={key} onClick={() => navigate(key)}><span>{icon}</span>{label}</button>)}
+          <div className="sidebar-bottom">
+            <p>● Museu aberto · até às 18:00</p>
+            <button onClick={() => navigate('guide')}>Guia público ↗</button>
+            <button onClick={() => navigate('profile')}>{user.nome} · {role}</button>
+            <button onClick={signOut} disabled={loggingOut}>{loggingOut ? 'A terminar sessão…' : 'Terminar sessão ↗'}</button>
+          </div>
+        </aside>
+      ) : null}
+      <main className="main-panel">
+        <header className="topbar">
+          <button className="back-button" onClick={goBack} aria-label="Voltar à página anterior" title="Voltar à página anterior"><span aria-hidden="true">←</span><span className="back-label">Voltar</span></button>
+          <a className="brand mobile-brand" href="#guide"><img className="brand-mark" src="/Ultron%20Core.jpeg" alt="" /><span><b>Ultron Core</b><small>MUSEU DA IA</small></span></a>
+          <div className="crumb">{isStaff && !isGuideScreen ? 'Ultron Core　/　Backoffice　/　' : 'Ultron Core　/　Guia do visitante　/　'}{navigation.find(([key]) => key === screen)?.[1] || screen}</div>
+          <div className="top-actions">
+            <button className="plain-button" onClick={toggleTheme}>{theme === 'light' ? '☼ Claro' : '☾ Escuro'}</button>
+            {isStaff && !isGuideScreen ? <button className="plain-button" onClick={() => navigate('messages')}>Notificações</button> : <button className="plain-button" onClick={() => goBackoffice()}>Área de colaboradores ↗</button>}
+          </div>
+        </header>
+        {notice && <div className="toast" role="status"><span>{notice}</span>{noticeTarget && <button onClick={() => { noticeTarget(); setNotice(''); setNoticeTarget(null) }}>Abrir</button>}<button onClick={() => { setNotice(''); setNoticeTarget(null) }} aria-label="Fechar">×</button></div>}
+        {screen === 'login' && <LoginPage onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} onRegister={() => navigate('register')} onVisitor={() => navigate('guide')} onQR={() => navigate('qr')} />}
+        {screen === 'register' && <RegisterPage onBack={() => navigate('login')} onDone={(message) => { notify(message); navigate('login') }} />}
+        {isGuideScreen && <GuidePage key={screen} visitorToken={visitorToken} startVisit={startVisit} cart={cart} setCart={setCart} notify={notify} onClose={() => navigate(guideReturnScreen.current)} initialTab={screen === 'guide-chat' ? 'Apoio' : screen === 'guide-orders' ? 'Encomendas' : screen === 'guide-room' ? 'Salas' : screen === 'guide-qr' ? 'Ler QR' : 'Museu'} />}
+        {screen === 'profile' && isStaff && <ProfilePage token={token} user={user} notify={notify} onLogout={signOut} loggingOut={loggingOut} />}
+        {(screen === 'qr' || screen.startsWith('qr?')) && <QRLoginPage token={token} incomingToken={new URLSearchParams(screen.split('?')[1] || '').get('token')} onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} />}
+        {screen === 'dashboard' && isStaff && canManage && <DashboardPage token={token} />}
+        {screen === 'accounts' && role === 'administrador' && <AccountsPage token={token} notify={notify} />}
+        {screen === 'satisfaction' && isStaff && canManage && <SatisfactionPage token={token} />}
+        {resources[screen] && screen !== 'satisfaction' && isStaff && (canManage || (role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen))) && <ResourcePage key={screen} resource={resources[screen]} token={token} role={role} notify={notify} />}
+        {screen === 'museum' && isStaff && canManage && <MuseumPage token={token} notify={notify} />}
+        {screen === 'messages' && isStaff && canManage && <MessagesPage token={token} />}
+        {screen.startsWith('qr-point=') && <QRPointPage tokenValue={screen.split('=')[1]} visitorToken={visitorToken} startVisit={startVisit} />}
+        {!isStaff && !isGuideScreen && !['login', 'register', 'qr'].includes(screen) && !screen.startsWith('qr-point=') && <LoginPage onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} onRegister={() => navigate('register')} onVisitor={() => navigate('guide')} onQR={() => navigate('qr')} />}
+        {isStaff && !canManage && !['profile', 'guide'].includes(screen) && !(role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen)) && <section className="page"><Eyebrow>ESPAÇO DE COLABORAÇÃO</Eyebrow><h1>Os seus rascunhos</h1><p>A publicação e a gestão de contas e encomendas estão reservadas à equipa de gestão.</p><button className="primary" onClick={() => navigate('points')}>Abrir conteúdos</button></section>}
+      </main>
+      {isStaff ? <nav className="mobile-tabs">{canManage ? <><button onClick={() => navigate('dashboard')}>◉<span>Visão geral</span></button><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('messages')}>◌<span>Chat</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></> : <><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('routes')}>↗<span>Percursos</span></button><button onClick={() => navigate('layouts')}>▧<span>Layouts</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></>}</nav> : <nav className="mobile-tabs"><button onClick={() => navigate('guide')}>⌂<span>Museu</span></button><button onClick={() => navigate('guide-room')}>⌕<span>Explorar</span></button><button onClick={() => navigate('guide-qr')}>▣<span>Ler QR</span></button><button onClick={visitorToken ? () => navigate('guide') : startVisit}>◉<span>Visita</span></button><button onClick={() => navigate('login')}>•••<span>Mais</span></button></nav>}
+    </div>
+  )
+}
+
+export default App

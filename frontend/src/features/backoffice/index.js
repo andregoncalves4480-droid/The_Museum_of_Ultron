@@ -1,0 +1,6 @@
+export { DashboardPage } from './DashboardPage/DashboardPage'
+export { ResourcePage } from './ResourcePage/ResourcePage'
+export { SatisfactionPage } from './SatisfactionPage/SatisfactionPage'
+export { MuseumPage } from './MuseumPage/MuseumPage'
+export { AccountsPage } from './AccountsPage/AccountsPage'
+export { MessagesPage } from './MessagesPage/MessagesPage'

@@ -10,9 +10,9 @@ import {
   validHttpUrl,
 } from "../../../components/common/imageUrl";
 import { getValue, normalizeRows } from "../helpers";
-import "./ResourcePage.css";
+import "./ProductsPage.css";
 
-function ResourcePage({ resource, token, role, notify, className = "" }) {
+export function ProductsPage({ resource, token, role, notify }) {
   const sessionToken = token || localStorage.getItem("museu-token");
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState("");
@@ -280,7 +280,7 @@ function ResourcePage({ resource, token, role, notify, className = "" }) {
   }
 
   return (
-    <section className={`page resource-page ${className}`.trim()}>
+    <section className="page resource-page products-page">
       <Eyebrow>{resource.title.toUpperCase()} / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>
@@ -833,4 +833,3 @@ function PointSequenceField({ points, value, onChange }) {
   );
 }
 
-export { ResourcePage };

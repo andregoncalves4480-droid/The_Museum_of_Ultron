@@ -336,6 +336,8 @@ td.actions {
   }
 }
 
+.rooms-page .resource-thumbnail { border-radius: 6px; }
+
 .toast button {
   border: 0;
   background: transparent;

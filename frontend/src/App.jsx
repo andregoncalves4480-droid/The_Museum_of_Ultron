@@ -7,7 +7,6 @@ import { GuidePage, QRPointPage } from './pages/visitor/GuidePage'
 import { LoginPage, RegisterPage, QRLoginPage } from './pages/auth'
 import { ProfilePage } from './pages/staff'
 import { DashboardPage, SatisfactionPage, MuseumPage, AccountsPage, MessagesPage } from './pages/admin'
-import { ResourcePage } from './pages/staff/ResourcePage/ResourcePage'
 import { resourcePages } from './pages/staff/resourcePages'
 import './styles/AppShell.css'
 import './styles/Common.css'
@@ -341,7 +340,7 @@ function MuseumApp() {
         {screen === 'accounts' && role === 'administrador' && <AccountsPage token={token} notify={notify} currentUserId={user?.id} />}
         {screen === 'satisfaction' && isStaff && canManage && <SatisfactionPage token={token} />}
         {resources[screen] && screen !== 'satisfaction' && isStaff && (canManage || (role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen))) && (() => {
-          const Page = resourcePages[screen] || ResourcePage
+          const Page = resourcePages[screen]
           return <Page key={screen} resource={resources[screen]} token={token} role={role} notify={notify} />
         })()}
         {screen === 'museum' && isStaff && canManage && <MuseumPage token={token} notify={notify} />}

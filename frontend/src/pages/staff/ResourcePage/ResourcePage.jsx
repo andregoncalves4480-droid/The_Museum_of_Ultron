@@ -48,8 +48,8 @@ function ResourcePage({ resource, token, role, notify }) {
   const canPublish = ["administrador", "gestor"].includes(role);
   const loadRooms = useCallback(async () => {
     try {
-      const data = await withMutationFeedback("A carregar salas…", async () => {
-        return api("/rooms?pagina=1&limite=100", { token: sessionToken });
+      const data = await api("/rooms?pagina=1&limite=100", {
+        token: sessionToken,
       });
       setRooms(data.salas || []);
     } catch (err) {
@@ -58,10 +58,8 @@ function ResourcePage({ resource, token, role, notify }) {
   }, [sessionToken]);
   const loadCatalogPoints = useCallback(async () => {
     try {
-      const data = await withMutationFeedback("A carregar pontos de interesse…", async () => {
-        return api("/points-of-interest?pagina=1&limite=100", {
-          token: sessionToken,
-        });
+      const data = await api("/points-of-interest?pagina=1&limite=100", {
+        token: sessionToken,
       });
       setCatalogPoints(data.pontos || []);
     } catch (err) {

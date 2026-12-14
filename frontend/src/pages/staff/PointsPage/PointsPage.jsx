@@ -291,7 +291,7 @@ export function PointsPage({ resource, token, role, notify }) {
 
   return (
     <section className="page resource-page points-page">
-      <UltronSaving active={loading} message="A carregar dados…" />
+      <UltronSaving active={loading && rows.length > 0} message="A carregar dados…" />
       <Eyebrow>{resource.title.toUpperCase()} / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>

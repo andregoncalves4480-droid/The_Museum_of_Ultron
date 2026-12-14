@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Eyebrow from "../../../components/common/Eyebrow";
 import { api, withMutationFeedback } from "../../../services/api";
 import {
@@ -21,7 +21,7 @@ function AccountsPage({ token, notify, currentUserId }) {
     password: "",
     role: "utilizador",
   });
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const data = await withMutationFeedback(
         "A carregar contas…",
@@ -36,10 +36,12 @@ function AccountsPage({ token, notify, currentUserId }) {
       setError(err.message);
       return false;
     }
-  }
-  useEffect(() => {
-    load();
   }, [token]);
+  useEffect(() => {
+    // This effect synchronizes the account list with the authenticated token.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
   async function update(account, action, body) {
     if (pendingAccountRef.current) return;
     pendingAccountRef.current = true;

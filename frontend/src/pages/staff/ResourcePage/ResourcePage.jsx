@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "react-qr-code";
 import Eyebrow from "../../../components/common/Eyebrow";
 import { api, withMutationFeedback } from "../../../services/api";
@@ -46,6 +46,28 @@ function ResourcePage({ resource, token, role, notify }) {
     ["point", "points"].includes(type),
   );
   const canPublish = ["administrador", "gestor"].includes(role);
+  const loadRooms = useCallback(async () => {
+    try {
+      const data = await withMutationFeedback("A carregar salas…", async () => {
+        return api("/rooms?pagina=1&limite=100", { token: sessionToken });
+      });
+      setRooms(data.salas || []);
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [sessionToken]);
+  const loadCatalogPoints = useCallback(async () => {
+    try {
+      const data = await withMutationFeedback("A carregar pontos de interesse…", async () => {
+        return api("/points-of-interest?pagina=1&limite=100", {
+          token: sessionToken,
+        });
+      });
+      setCatalogPoints(data.pontos || []);
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [sessionToken]);
   async function load() {
     const params = new URLSearchParams({ pagina: String(page), limite: "8" });
     if (search) params.set("pesquisa", search);
@@ -117,34 +139,14 @@ function ResourcePage({ resource, token, role, notify }) {
     isSatisfaction,
   ]);
   useEffect(() => {
-    if (needsRooms) loadRooms();
-  
-  }, [needsRooms, sessionToken]);
+    // These effects load relation options required by the selected resource.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (needsRooms) void loadRooms();
+  }, [needsRooms, loadRooms]);
   useEffect(() => {
-    if (needsPoints) loadCatalogPoints();
-  }, [needsPoints, sessionToken]);
-  async function loadRooms() {
-    try {
-      const data = await withMutationFeedback("A carregar salas…", async () => {
-        return api("/rooms?pagina=1&limite=100", { token: sessionToken });
-      });
-      setRooms(data.salas || []);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-  async function loadCatalogPoints() {
-    try {
-      const data = await withMutationFeedback("A carregar pontos de interesse…", async () => {
-        return api("/points-of-interest?pagina=1&limite=100", {
-          token: sessionToken,
-        });
-      });
-      setCatalogPoints(data.pontos || []);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (needsPoints) void loadCatalogPoints();
+  }, [needsPoints, loadCatalogPoints]);
   async function save(event) {
     event.preventDefault();
     if (savingRef.current) return;

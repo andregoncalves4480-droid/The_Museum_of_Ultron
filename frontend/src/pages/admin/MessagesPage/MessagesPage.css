@@ -1,0 +1,89 @@
+.chat-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, .7fr) minmax(300px, 1.3fr);
+  min-height: 440px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.conversation-list {
+  border-right: 1px solid var(--line);
+}
+
+.conversation-list button {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+
+.conversation-list small {
+  color: var(--muted);
+}
+
+.chat-window {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  gap: 12px;
+  padding: 20px;
+  background: var(--surface);
+}
+
+.chat-message {
+  align-self: start;
+  max-width: 75%;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.option-row {
+  display: flex;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-weight: 400;
+}
+
+.option-row input {
+  width: auto;
+  min-height: auto;
+  accent-color: var(--red);
+}
+
+.visitor-messages {
+  display: grid;
+  gap: 10px;
+  min-height: 100px;
+  margin: 16px 0;
+  padding: 12px;
+  background: var(--soft);
+}
+
+.visitor-messages .chat-message {
+  margin: 0;
+}
+
+.visitor-messages .from-museum {
+  justify-self: end;
+  background: color-mix(in srgb, var(--red), var(--surface) 88%);
+}
+
+.visitor-chat form {
+  display: flex;
+  gap: 10px;
+}
+
+.chat-window form {
+  display: flex;
+  gap: 10px;
+}

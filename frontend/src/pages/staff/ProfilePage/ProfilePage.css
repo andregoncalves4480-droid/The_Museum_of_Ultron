@@ -1,0 +1,40 @@
+.profile-page .form-divider {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.profile-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px
+}
+
+.profile-photo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0
+}
+
+.profile-photo img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover
+}
+
+.profile-photo input {
+  margin-top: 8px
+}
+
+.profile-account,
+.profile-password {
+  align-self: start
+}
+
+@media(max-width:720px) {
+  .profile-columns {
+    grid-template-columns: 1fr
+  }
+}

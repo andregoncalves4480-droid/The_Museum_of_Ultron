@@ -13,7 +13,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.backoffice.menu-collapsed > .sidebar {
+.backoffice.menu-collapsed>.sidebar {
   display: none;
 }
 
@@ -200,7 +200,7 @@
   color: var(--red);
 }
 
-.back-button > span:first-child {
+.back-button>span:first-child {
   font-size: 19px;
   line-height: 1;
 }
@@ -261,4 +261,3 @@
 .page.narrow {
   max-width: 760px;
 }
-

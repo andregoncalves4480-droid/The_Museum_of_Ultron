@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "react-qr-code";
 import Eyebrow from "../../../components/common/Eyebrow";
+import { UltronSaving } from "../../../components/common/UltronSaving";
 import { api, withMutationFeedback } from "../../../services/api";
 import { downloadQR } from "../../../components/common/downloadQR";
 import { readImageFile } from "../../../components/common/readImageFile";
@@ -290,6 +291,7 @@ export function ProductsPage({ resource, token, role, notify }) {
 
   return (
     <section className="page resource-page products-page">
+      <UltronSaving active={loading} message="A carregar dados…" />
       <Eyebrow>{resource.title.toUpperCase()} / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>
@@ -488,12 +490,6 @@ export function ProductsPage({ resource, token, role, notify }) {
         aria-label={`Tabela de ${resource.title}`}
         tabIndex="0"
       >
-        {loading && (
-          <div className="data-loading" role="status" aria-live="polite">
-            <span className="data-loading-spinner" aria-hidden="true" />
-            A carregar dados…
-          </div>
-        )}
         <p className="table-scroll-hint">
           Em ecrãs pequenos, desliza a tabela para veres todas as colunas.
         </p>

@@ -291,7 +291,7 @@ export function RoomsPage({ resource, token, role, notify }) {
 
   return (
     <section className="page resource-page rooms-page">
-      <UltronSaving active={loading && rows.length > 0} message="A carregar dados…" />
+      <UltronSaving active={loading} message="A carregar dados…" />
       <Eyebrow>{resource.title.toUpperCase()} / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>

@@ -33,6 +33,7 @@ export function OrdersPage({ resource, token, role, notify }) {
   const [catalogPoints, setCatalogPoints] = useState([]);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [qrUrl, setQrUrl] = useState("");
@@ -67,6 +68,7 @@ export function OrdersPage({ resource, token, role, notify }) {
     }
   }, [sessionToken]);
   async function load() {
+    setLoading(true);
     const params = new URLSearchParams({ pagina: String(page), limite: "8" });
     if (search) params.set("pesquisa", search);
     Object.entries(filters).forEach(([key, value]) => {
@@ -93,10 +95,14 @@ export function OrdersPage({ resource, token, role, notify }) {
     } catch (err) {
       setError(err.message);
       return false;
+    } finally {
+      setLoading(false);
     }
   }
   useEffect(() => {
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
     const params = new URLSearchParams({ pagina: String(page), limite: "8" });
     if (search) params.set("pesquisa", search);
     Object.entries(filters).forEach(([key, value]) => {
@@ -121,6 +127,9 @@ export function OrdersPage({ resource, token, role, notify }) {
       })
       .catch((err) => {
         if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -474,10 +483,17 @@ export function OrdersPage({ resource, token, role, notify }) {
       )}
       <div
         className="panel table-wrap"
+        aria-busy={loading}
         role="region"
         aria-label={`Tabela de ${resource.title}`}
         tabIndex="0"
       >
+        {loading && (
+          <div className="data-loading" role="status" aria-live="polite">
+            <span className="data-loading-spinner" aria-hidden="true" />
+            A carregar dados…
+          </div>
+        )}
         <p className="table-scroll-hint">
           Em ecrãs pequenos, desliza a tabela para veres todas as colunas.
         </p>

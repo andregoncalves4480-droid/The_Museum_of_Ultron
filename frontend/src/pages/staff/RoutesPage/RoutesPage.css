@@ -338,6 +338,29 @@ td.actions {
 
 .routes-page .point-sequence-field { min-width: 0; }
 
+.data-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 96px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.data-loading-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-top-color: var(--red);
+  border-radius: 50%;
+  animation: data-loading-spin 0.75s linear infinite;
+}
+
+@keyframes data-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
 .toast button {
   border: 0;
   background: transparent;

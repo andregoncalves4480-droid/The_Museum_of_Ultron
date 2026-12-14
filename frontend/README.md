@@ -24,7 +24,7 @@ Cada página tem uma pasta própria com o seu JSX e CSS:
 
 - `src/features/auth/{LoginPage,RegisterPage,QRLoginPage}`: entrada, registo e sessão por QR.
 - `src/features/account/ProfilePage`: perfil e alteração de password.
-- `src/features/backoffice/{DashboardPage,ResourcePage,AccountsPage,MuseumPage,SatisfactionPage,MessagesPage}`: páginas de gestão.
+- `src/pages/admin` e `src/pages/staff`: páginas de gestão, cada uma com o seu JSX e CSS.
 - `src/features/guide`: guia, detalhe de ponto, visita, loja, desafios, satisfação e chat visitante.
 - `src/features/common`: componentes e utilitários partilhados.
 - `src/App.jsx`: composição, navegação e estado global da sessão e do carrinho.

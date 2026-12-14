@@ -35,6 +35,7 @@ export function ProductsPage({ resource, token, role, notify }) {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [qrUrl, setQrUrl] = useState("");
@@ -130,7 +131,10 @@ export function ProductsPage({ resource, token, role, notify }) {
         if (active) setError(err.message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setHasLoaded(true);
+          setLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -291,7 +295,10 @@ export function ProductsPage({ resource, token, role, notify }) {
 
   return (
     <section className="page resource-page products-page">
-      <UltronSaving active={loading && rows.length > 0} message="A carregar dados…" />
+      <UltronSaving
+        active={loading && (!hasLoaded || rows.length > 0)}
+        message="A carregar dados…"
+      />
       <Eyebrow>{resource.title.toUpperCase()} / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>

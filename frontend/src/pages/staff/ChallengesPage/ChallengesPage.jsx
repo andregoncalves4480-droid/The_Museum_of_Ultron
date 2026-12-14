@@ -35,7 +35,6 @@ export function ChallengesPage({ resource, token, role, notify }) {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [qrUrl, setQrUrl] = useState("");
@@ -131,10 +130,7 @@ export function ChallengesPage({ resource, token, role, notify }) {
         if (active) setError(err.message);
       })
       .finally(() => {
-        if (active) {
-          setHasLoaded(true);
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -295,10 +291,7 @@ export function ChallengesPage({ resource, token, role, notify }) {
 
   return (
     <section className="page resource-page challenges-page">
-      <UltronSaving
-        active={loading && (!hasLoaded || rows.length > 0)}
-        message="A carregar dados…"
-      />
+      <UltronSaving active={loading && rows.length > 0} message="A carregar dados…" />
       <Eyebrow>{resource.title.toUpperCase()} / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>

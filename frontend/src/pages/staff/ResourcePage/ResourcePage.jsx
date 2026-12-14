@@ -12,7 +12,7 @@ import {
 import { getValue, normalizeRows } from "../helpers";
 import "./ResourcePage.css";
 
-function ResourcePage({ resource, token, role, notify }) {
+function ResourcePage({ resource, token, role, notify, className = "" }) {
   const sessionToken = token || localStorage.getItem("museu-token");
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState("");
@@ -280,7 +280,7 @@ function ResourcePage({ resource, token, role, notify }) {
   }
 
   return (
-    <section className="page resource-page">
+    <section className={`page resource-page ${className}`.trim()}>
       <Eyebrow>{resource.title.toUpperCase()} / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>

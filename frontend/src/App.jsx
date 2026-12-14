@@ -8,6 +8,7 @@ import { LoginPage, RegisterPage, QRLoginPage } from './pages/auth'
 import { ProfilePage } from './pages/staff'
 import { DashboardPage, SatisfactionPage, MuseumPage, AccountsPage, MessagesPage } from './pages/admin'
 import { ResourcePage } from './pages/staff/ResourcePage/ResourcePage'
+import { resourcePages } from './pages/staff/resourcePages'
 import './styles/AppShell.css'
 import './styles/Common.css'
 import './styles/Responsive.css'
@@ -339,7 +340,10 @@ function MuseumApp() {
         {screen === 'dashboard' && isStaff && canManage && <DashboardPage token={token} />}
         {screen === 'accounts' && role === 'administrador' && <AccountsPage token={token} notify={notify} currentUserId={user?.id} />}
         {screen === 'satisfaction' && isStaff && canManage && <SatisfactionPage token={token} />}
-        {resources[screen] && screen !== 'satisfaction' && isStaff && (canManage || (role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen))) && <ResourcePage key={screen} resource={resources[screen]} token={token} role={role} notify={notify} />}
+        {resources[screen] && screen !== 'satisfaction' && isStaff && (canManage || (role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen))) && (() => {
+          const Page = resourcePages[screen] || ResourcePage
+          return <Page key={screen} resource={resources[screen]} token={token} role={role} notify={notify} />
+        })()}
         {screen === 'museum' && isStaff && canManage && <MuseumPage token={token} notify={notify} />}
         {screen === 'messages' && isStaff && canManage && <MessagesPage token={token} />}
         {screen.startsWith('qr-point=') && <QRPointPage tokenValue={screen.split('=')[1]} visitorToken={visitorToken} startVisit={startVisit} />}

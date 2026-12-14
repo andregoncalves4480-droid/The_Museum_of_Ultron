@@ -140,7 +140,7 @@ function ResourcePage({ resource, token, role, notify }) {
           token: sessionToken,
         });
       });
-      setCatalogPoints(data.pontosInteresse || []);
+      setCatalogPoints(data.pontos || []);
     } catch (err) {
       setError(err.message);
     }

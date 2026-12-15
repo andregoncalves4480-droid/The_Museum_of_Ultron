@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { api } from './services/api'
 import { navigation, navigationGroups, resources } from './config/resources'
 import { ThemeProvider } from './context/ThemeContext'
@@ -33,6 +33,7 @@ function MuseumApp() {
   const [user, setUser] = useState(readStoredUser)
   const [token, setToken] = useState(() => localStorage.getItem('museu-token'))
   const [visitorToken, setVisitorToken] = useState(() => localStorage.getItem('museu-visitor-token'))
+  const [visitorSessionChecked, setVisitorSessionChecked] = useState(() => !localStorage.getItem('museu-visitor-token'))
   const [notice, setNotice] = useState('')
   const [noticeTarget, setNoticeTarget] = useState(null)
   const [cart, setCart] = useState([])
@@ -46,6 +47,16 @@ function MuseumApp() {
   const screenHistory = useRef([])
   const guideReturnScreen = useRef(token ? 'dashboard' : 'login')
   const savingEvents = useRef(new Map())
+  const invalidVisitorToken = useRef(null)
+
+  const invalidateVisitorSession = useCallback((expiredToken = visitorToken) => {
+    if (!expiredToken || expiredToken !== visitorToken) return
+    if (invalidVisitorToken.current === expiredToken) return
+    invalidVisitorToken.current = expiredToken
+    localStorage.removeItem('museu-visitor-token')
+    setVisitorToken(null)
+    setNotice('A sessão da visita expirou. Inicie uma nova visita para guardar o progresso.')
+  }, [visitorToken])
 
   useEffect(() => {
     function startSaving(event) {
@@ -84,6 +95,24 @@ function MuseumApp() {
       window.removeEventListener('museum:mutation-end', finishSaving)
     }
   }, [])
+
+  useEffect(() => {
+    if (!visitorToken) {
+      setVisitorSessionChecked(true)
+      return undefined
+    }
+    let active = true
+    api('/visitors/me', { token: visitorToken })
+      .catch((error) => {
+        if (error.status === 401) invalidateVisitorSession(visitorToken)
+      })
+      .finally(() => {
+        if (active) setVisitorSessionChecked(true)
+      })
+    return () => { active = false }
+  // Validate a stored visitor session once when it is loaded or replaced.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitorToken, invalidateVisitorSession])
 
   useEffect(() => {
     const change = () => {
@@ -147,7 +176,7 @@ function MuseumApp() {
   }, [notice])
 
   useEffect(() => {
-    if (!token && !visitorToken) return undefined
+    if (!token && (!visitorToken || !visitorSessionChecked)) return undefined
     let active = true
     let firstPoll = true
     let lastConversationDates = new Map()
@@ -156,6 +185,7 @@ function MuseumApp() {
     let failureShown = false
 
     async function checkNotifications() {
+      let checkingVisitorSession = false
       try {
         if (token && ['administrador', 'gestor', 'utilizador'].includes(user?.role)) {
           const [conversationData, orderData] = await Promise.all([
@@ -182,7 +212,8 @@ function MuseumApp() {
           lastConversationDates = new Map(conversations.map((conversation) => [String(conversation._id), conversation.dataUltimaMensagem]))
           lastOrderStates = new Map(orders.map((order) => [String(order._id), order.estado]))
         }
-        if (visitorToken) {
+        if (visitorToken && visitorSessionChecked) {
+          checkingVisitorSession = true
           const [messageData, orderData] = await Promise.all([
             api('/messages/visitante?pagina=1&limite=50', { token: visitorToken }),
             api('/orders/minhas?pagina=1&limite=50', { token: visitorToken }),
@@ -204,7 +235,9 @@ function MuseumApp() {
         firstPoll = false
         failureShown = false
       } catch (error) {
-        if (active && !failureShown) {
+        if (checkingVisitorSession && error.status === 401) {
+          invalidateVisitorSession(visitorToken)
+        } else if (active && !failureShown) {
           setNotice(`Não foi possível verificar notificações: ${error.message}`)
           failureShown = true
         }
@@ -222,7 +255,7 @@ function MuseumApp() {
       active = false
       window.clearInterval(timer)
     }
-  }, [token, visitorToken, user?.role])
+  }, [token, visitorToken, visitorSessionChecked, user?.role, invalidateVisitorSession])
 
   function navigate(next) {
     if (next === screen) return
@@ -284,7 +317,9 @@ function MuseumApp() {
   async function startVisit() {
     try {
       const data = await api('/visitors/iniciar', { method: 'POST' })
+      invalidVisitorToken.current = null
       localStorage.setItem('museu-visitor-token', data.visitorToken)
+      setVisitorSessionChecked(false)
       setVisitorToken(data.visitorToken)
       setNotice('A visita foi iniciada. O progresso fica guardado neste dispositivo.')
       return data.visitorToken
@@ -333,7 +368,7 @@ function MuseumApp() {
         {notice && <div className="toast" role="status"><span>{notice}</span>{noticeTarget && <button onClick={() => { noticeTarget(); setNotice(''); setNoticeTarget(null) }}>Abrir</button>}<button onClick={() => { setNotice(''); setNoticeTarget(null) }} aria-label="Fechar">×</button></div>}
         {screen === 'login' && <LoginPage onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} onRegister={() => navigate('register')} onVisitor={() => navigate('guide')} onQR={() => navigate('qr')} />}
         {screen === 'register' && <RegisterPage onBack={() => navigate('login')} onDone={(message) => { notify(message); navigate('login') }} />}
-        {isGuideScreen && <GuidePage key={screen} visitorToken={visitorToken} startVisit={startVisit} cart={cart} setCart={setCart} notify={notify} onClose={() => navigate(guideReturnScreen.current)} initialTab={screen === 'guide-chat' ? 'Apoio' : screen === 'guide-orders' ? 'Encomendas' : screen === 'guide-room' ? 'Salas' : screen === 'guide-qr' ? 'Ler QR' : 'Museu'} />}
+        {isGuideScreen && <GuidePage key={screen} visitorToken={visitorToken} onVisitorSessionInvalid={invalidateVisitorSession} startVisit={startVisit} cart={cart} setCart={setCart} notify={notify} onClose={() => navigate(guideReturnScreen.current)} initialTab={screen === 'guide-chat' ? 'Apoio' : screen === 'guide-orders' ? 'Encomendas' : screen === 'guide-room' ? 'Salas' : screen === 'guide-qr' ? 'Ler QR' : 'Museu'} />}
         {screen === 'profile' && isStaff && <ProfilePage token={token} user={user} notify={notify} onLogout={signOut} loggingOut={loggingOut} />}
         {(screen === 'qr' || screen.startsWith('qr?')) && <QRLoginPage token={token} incomingToken={new URLSearchParams(screen.split('?')[1] || '').get('token')} onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} />}
         {screen === 'dashboard' && isStaff && canManage && <DashboardPage token={token} />}

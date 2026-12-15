@@ -74,6 +74,7 @@ function QRPointPage({ tokenValue, visitorToken, startVisit }) {
 
 function GuidePage({
   visitorToken,
+  onVisitorSessionInvalid,
   startVisit,
   cart,
   setCart,
@@ -133,13 +134,17 @@ function GuidePage({
           });
       })
       .catch((err) => {
-        if (active)
+        if (active && err.status === 401) {
+          setProgress(null);
+          onVisitorSessionInvalid?.(visitorToken);
+        } else if (active) {
           setError(`Não foi possível consultar o progresso: ${err.message}`);
+        }
       });
     return () => {
       active = false;
     };
-  }, [visitorToken]);
+  }, [visitorToken, onVisitorSessionInvalid]);
   const activeRoute = tab.startsWith("route:")
     ? routes.find((route) => route._id === tab.slice(6))
     : null;
@@ -440,14 +445,23 @@ function GuidePage({
         {tab === "Visita" && (
           <section className="panel">
             <h2>A minha visita</h2>
-            <p>
-              {progress?.progresso?.pontosVisitados || 0} pontos visitados ·{" "}
-              {progress?.progresso?.desafiosRespondidos || 0} desafios
-              respondidos · {progress?.progresso?.pontosObtidos || 0} pontos
-            </p>
-            <button className="primary" onClick={() => setTab("Satisfação")}>
-              Avaliar visita
-            </button>
+            {visitorToken ? (
+              <>
+                <p>
+                  {progress?.progresso?.pontosVisitados || 0} pontos visitados ·{" "}
+                  {progress?.progresso?.desafiosRespondidos || 0} desafios
+                  respondidos · {progress?.progresso?.pontosObtidos || 0} pontos
+                </p>
+                <button className="primary" onClick={() => setTab("Satisfação")}>
+                  Avaliar visita
+                </button>
+              </>
+            ) : (
+              <>
+                <p>Inicie uma visita para guardar o seu progresso neste dispositivo.</p>
+                <button className="primary" onClick={startVisit}>Iniciar visita</button>
+              </>
+            )}
           </section>
         )}
         {tab === "Desafios" && (
@@ -459,7 +473,7 @@ function GuidePage({
           />
         )}
         {tab === "Apoio" && (
-          <VisitorChat visitorToken={visitorToken} startVisit={startVisit} />
+          <VisitorChat visitorToken={visitorToken} onVisitorSessionInvalid={onVisitorSessionInvalid} startVisit={startVisit} />
         )}
         {tab === "Satisfação" && (
           <SatisfactionForm
@@ -888,7 +902,7 @@ function ChallengeCards({ challenges, visitorToken, startVisit, notify }) {
   );
 }
 
-function VisitorChat({ visitorToken, startVisit }) {
+function VisitorChat({ visitorToken, onVisitorSessionInvalid, startVisit }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -901,7 +915,10 @@ function VisitorChat({ visitorToken, startVisit }) {
       setMessages((data.mensagens || []).reverse());
       setError("");
     } catch (err) {
-      if (err.name !== "AbortError") setError(err.message);
+      if (err.name !== "AbortError") {
+        if (err.status === 401) onVisitorSessionInvalid?.(sessionToken);
+        else setError(err.message);
+      }
     }
   }
   useEffect(() => {
@@ -919,17 +936,18 @@ function VisitorChat({ visitorToken, startVisit }) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [visitorToken]);
+  }, [visitorToken, onVisitorSessionInvalid]);
   useEffect(() => {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
   async function send(event) {
     event.preventDefault();
     if (!text.trim() || sending) return;
+    let sessionToken = visitorToken;
     setSending(true);
     setError("");
     try {
-      const sessionToken = visitorToken || (await startVisit());
+      sessionToken = sessionToken || (await startVisit());
       if (!sessionToken) return;
       await api("/messages/visitante", {
         token: sessionToken,
@@ -939,7 +957,8 @@ function VisitorChat({ visitorToken, startVisit }) {
       setText("");
       await load(sessionToken);
     } catch (err) {
-      setError(err.message);
+      if (err.status === 401) onVisitorSessionInvalid?.(sessionToken);
+      else setError(err.message);
     } finally {
       setSending(false);
     }

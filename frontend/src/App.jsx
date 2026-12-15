@@ -157,7 +157,7 @@ function MuseumApp() {
 
     async function checkNotifications() {
       try {
-        if (token && ['administrador', 'gestor'].includes(user?.role)) {
+        if (token && ['administrador', 'gestor', 'utilizador'].includes(user?.role)) {
           const [conversationData, orderData] = await Promise.all([
             api('/messages/conversas?pagina=1&limite=50', { token }),
             api('/orders?pagina=1&limite=10', { token }),
@@ -308,7 +308,7 @@ function MuseumApp() {
           <div className="sidebar-heading"><a className="brand" href="#dashboard" onClick={() => { if (window.innerWidth <= 720) setMenuOpen(false) }}><img className="brand-mark" src="/Ultron%20Core.jpeg" alt="" /><span><b>Ultron Core</b><small>MUSEU DA IA</small></span></a><button className="sidebar-menu-close" onClick={() => setMenuOpen(false)} aria-label="Fechar menu">×</button></div>
           <p className="nav-caption">ESPAÇO DE GESTÃO</p>
           {navigationGroups.map((group) => {
-            const items = navigation.filter(([key]) => group.items.includes(key) && (role === 'utilizador' ? ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(key) : key !== 'accounts' || role === 'administrador'))
+            const items = navigation.filter(([key]) => group.items.includes(key) && (role === 'utilizador' ? ['rooms', 'points', 'routes', 'challenges', 'layouts', 'messages'].includes(key) : key !== 'accounts' || role === 'administrador'))
             if (!items.length) return null
             return <div className="nav-group" key={group.label}><p className="nav-group-label">{group.label}</p>{items.map(([key, label, icon]) => <button className={`nav-link ${screen === key ? 'selected' : ''}`} key={key} onClick={() => navigate(key)}><span>{icon}</span>{label}</button>)}</div>
           })}
@@ -344,12 +344,12 @@ function MuseumApp() {
           return <Page key={screen} resource={resources[screen]} token={token} role={role} notify={notify} />
         })()}
         {screen === 'museum' && isStaff && canManage && <MuseumPage token={token} notify={notify} />}
-        {screen === 'messages' && isStaff && canManage && <MessagesPage token={token} />}
+        {screen === 'messages' && isStaff && <MessagesPage token={token} />}
         {screen.startsWith('qr-point=') && <QRPointPage tokenValue={screen.split('=')[1]} visitorToken={visitorToken} startVisit={startVisit} />}
         {!isStaff && !isGuideScreen && !['login', 'register', 'qr'].includes(screen) && !screen.startsWith('qr-point=') && <LoginPage onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} onRegister={() => navigate('register')} onVisitor={() => navigate('guide')} onQR={() => navigate('qr')} />}
-        {isStaff && !canManage && !['profile', 'guide'].includes(screen) && !(role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen)) && <section className="page"><Eyebrow>ESPAÇO DE COLABORAÇÃO</Eyebrow><h1>Os seus rascunhos</h1><p>A publicação e a gestão de contas e encomendas estão reservadas à equipa de gestão.</p><button className="primary" onClick={() => navigate('points')}>Abrir conteúdos</button></section>}
+        {isStaff && !canManage && !['profile', 'guide', 'messages'].includes(screen) && !(role === 'utilizador' && ['rooms', 'points', 'routes', 'challenges', 'layouts'].includes(screen)) && <section className="page"><Eyebrow>ESPAÇO DE COLABORAÇÃO</Eyebrow><h1>Os seus rascunhos</h1><p>A publicação e a gestão de contas e encomendas estão reservadas à equipa de gestão.</p><button className="primary" onClick={() => navigate('points')}>Abrir conteúdos</button></section>}
       </main>
-      {isStaff ? <nav className="mobile-tabs">{canManage ? <><button onClick={() => navigate('dashboard')}>◉<span>Visão geral</span></button><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('messages')}>◌<span>Chat</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></> : <><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('routes')}>↗<span>Percursos</span></button><button onClick={() => navigate('layouts')}>▧<span>Layouts</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></>}</nav> : !isGuideScreen && <nav className="mobile-tabs"><button onClick={() => navigate('guide')}>⌂<span>Museu</span></button><button onClick={() => navigate('guide-room')}>⌕<span>Explorar</span></button><button onClick={() => navigate('guide-qr')}>▣<span>Ler QR</span></button><button onClick={visitorToken ? () => navigate('guide') : startVisit}>◉<span>Visita</span></button><button onClick={() => navigate('login')}>•••<span>Mais</span></button></nav>}
+      {isStaff ? <nav className="mobile-tabs">{canManage ? <><button onClick={() => navigate('dashboard')}>◉<span>Visão geral</span></button><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('messages')}>◌<span>Chat</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></> : <><button onClick={() => navigate('points')}>⌖<span>Pontos</span></button><button onClick={() => navigate('rooms')}>▤<span>Salas</span></button><button onClick={() => navigate('routes')}>↗<span>Percursos</span></button><button onClick={() => navigate('messages')}>◌<span>Chat</span></button><button onClick={() => navigate('profile')}>•••<span>Perfil</span></button></>}</nav> : !isGuideScreen && <nav className="mobile-tabs"><button onClick={() => navigate('guide')}>⌂<span>Museu</span></button><button onClick={() => navigate('guide-room')}>⌕<span>Explorar</span></button><button onClick={() => navigate('guide-qr')}>▣<span>Ler QR</span></button><button onClick={visitorToken ? () => navigate('guide') : startVisit}>◉<span>Visita</span></button><button onClick={() => navigate('login')}>•••<span>Mais</span></button></nav>}
       <UltronSaving active={pendingWrites > 0} message={savingMessage} />
     </div>
   )

@@ -893,26 +893,30 @@ function VisitorChat({ visitorToken, startVisit }) {
   useEffect(() => {
     if (!visitorToken) return undefined;
     let active = true;
-    api("/messages/visitante", { token: visitorToken })
+    const refresh = () => api("/messages/visitante?limite=100", { token: visitorToken })
       .then((data) => {
         if (active) setMessages(data.mensagens || []);
       })
       .catch((err) => {
         if (active) setError(err.message);
       });
+    refresh();
+    const timer = window.setInterval(refresh, 10000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, [visitorToken]);
   async function send(event) {
     event.preventDefault();
+    if (!text.trim()) return;
     const sessionToken = visitorToken || (await startVisit());
     if (!sessionToken) return;
     try {
       await api("/messages/visitante", {
         token: sessionToken,
         method: "POST",
-        body: { mensagem: text },
+        body: { mensagem: text.trim() },
       });
       setText("");
       load(sessionToken);
@@ -941,6 +945,7 @@ function VisitorChat({ visitorToken, startVisit }) {
       <form onSubmit={send}>
         <input
           required
+          maxLength={2000}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Escreva uma mensagem"

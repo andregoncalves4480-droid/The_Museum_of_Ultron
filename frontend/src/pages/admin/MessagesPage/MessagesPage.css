@@ -23,8 +23,21 @@
   text-align: left;
 }
 
+.conversation-list button.selected {
+  background: var(--soft);
+  box-shadow: inset 3px 0 var(--red);
+}
+
 .conversation-list small {
   color: var(--muted);
+}
+
+.conversation-preview {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chat-window {
@@ -34,6 +47,8 @@
   gap: 12px;
   padding: 20px;
   background: var(--surface);
+  overflow-y: auto;
+  max-height: 65vh;
 }
 
 .chat-message {
@@ -43,6 +58,11 @@
   border-radius: 6px;
   background: var(--soft);
   color: var(--ink);
+}
+
+.chat-message.from-museum {
+  align-self: end;
+  background: color-mix(in srgb, var(--red), var(--surface) 88%);
 }
 
 .option-row {
@@ -86,4 +106,37 @@
 .chat-window form {
   display: flex;
   gap: 10px;
+}
+
+.chat-window form input {
+  min-width: 0;
+  flex: 1;
+}
+
+@media (max-width: 700px) {
+  .chat-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .conversation-list {
+    display: flex;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .conversation-list button {
+    flex: 0 0 min(78vw, 260px);
+  }
+
+  .chat-window {
+    min-height: 300px;
+    max-height: 58vh;
+    padding: 14px;
+  }
+
+  .chat-window form {
+    align-items: stretch;
+  }
 }

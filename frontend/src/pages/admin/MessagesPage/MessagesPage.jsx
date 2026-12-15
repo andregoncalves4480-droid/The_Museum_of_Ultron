@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Eyebrow from "../../../components/common/Eyebrow";
 import { api } from "../../../services/api";
 import "./MessagesPage.css";
@@ -9,32 +9,52 @@ function MessagesPage({ token }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => {
-    api("/messages/conversas", { token })
-      .then((data) => setConversations(data.conversas || []))
-      .catch((err) => setError(err.message));
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const loadConversations = useCallback(async () => {
+    try {
+      const data = await api("/messages/conversas?limite=100", { token });
+      setConversations(data.conversas || []);
+    } catch (err) {
+      setError(err.message);
+    }
   }, [token]);
+  useEffect(() => {
+    loadConversations();
+    const timer = window.setInterval(loadConversations, 15000);
+    return () => window.clearInterval(timer);
+  }, [loadConversations]);
   async function openConversation(id) {
     setSelected(id);
+    setError("");
+    setLoading(true);
     try {
       const data = await api(`/messages/conversas/${id}`, { token });
       setMessages(data.mensagens || []);
+      await api(`/messages/conversas/${id}/lidas`, { token, method: "PATCH" });
+      await loadConversations();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
   async function send(event) {
     event.preventDefault();
+    if (!selected || !text.trim() || sending) return;
+    setSending(true);
     try {
       await api(`/messages/conversas/${selected}`, {
         token,
         method: "POST",
-        body: { mensagem: text },
+        body: { mensagem: text.trim() },
       });
       setText("");
-      openConversation(selected);
+      await openConversation(selected);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSending(false);
     }
   }
   return (
@@ -46,17 +66,21 @@ function MessagesPage({ token }) {
         <aside className="conversation-list">
           {conversations.map((conversation) => (
             <button
-              key={conversation.sessaoId}
-              onClick={() => openConversation(conversation.sessaoId)}
+              key={conversation._id}
+              className={selected === conversation._id ? "selected" : ""}
+              onClick={() => openConversation(conversation._id)}
             >
-              Sessão {String(conversation.sessaoId).slice(-6)}
-              <small>{conversation.naoLidas || 0} por responder</small>
+              Sessão {String(conversation._id).slice(-6)}
+              <small>{conversation.mensagensNaoLidas || 0} por responder</small>
+              <span className="conversation-preview">{conversation.ultimaMensagem}</span>
             </button>
           ))}
         </aside>
         <section className="chat-window">
+          {!selected && <p className="muted">Escolha uma conversa para começar.</p>}
+          {loading && <p className="muted">A carregar conversa…</p>}
           {messages.map((message, index) => (
-            <p className="chat-message" key={message._id || index}>
+            <p className={`chat-message ${message.remetente === "museu" ? "from-museum" : ""}`} key={message._id || index}>
               {message.mensagem}
             </p>
           ))}
@@ -64,11 +88,12 @@ function MessagesPage({ token }) {
             <form onSubmit={send}>
               <input
                 required
+                maxLength={2000}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Escrever uma resposta"
               />
-              <button className="primary">Enviar</button>
+              <button className="primary" disabled={sending || !text.trim()}>{sending ? "A enviar…" : "Enviar"}</button>
             </form>
           )}
         </section>

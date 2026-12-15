@@ -30,7 +30,7 @@ router.get(
 
 // Rotas do Backoffice
 router.use(verificarToken);
-router.use(verificarTipo('administrador', 'gestor'));
+router.use(verificarTipo('administrador', 'gestor', 'utilizador'));
 
 router.get('/conversas', listarConversas);
 

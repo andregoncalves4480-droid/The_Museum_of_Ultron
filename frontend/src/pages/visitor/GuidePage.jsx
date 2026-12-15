@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../services/api";
 import Eyebrow from "../../components/common/Eyebrow";
 import {
@@ -91,34 +91,31 @@ function GuidePage({
   const [progress, setProgress] = useState(null);
   const [publicLayout, setPublicLayout] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [checkout, setCheckout] = useState(false);
   const [buyer, setBuyer] = useState({ nome: "", email: "" });
   useEffect(() => {
     Promise.all([
       api("/museum"),
-      api("/rooms/publicadas"),
-      api("/points-of-interest/publicadas"),
-      api("/products/publicados"),
-      api("/percursos/publicados"),
-      api("/challenges/publicados"),
+      api("/rooms/publicadas?pagina=1&limite=100"),
+      api("/points-of-interest/publicadas?pagina=1&limite=100"),
+      api("/products/publicados?pagina=1&limite=100"),
+      api("/percursos/publicados?pagina=1&limite=100"),
+      api("/challenges/publicados?pagina=1&limite=100"),
     ])
       .then(([m, r, p, productsData, routesData, challengeData]) => {
         setMuseum(m.configuracao || m.museu || m);
         setRooms(r.salas || []);
         setPoints(p.pontos || []);
         setProducts(productsData.produtos || []);
-        setRoutes(
-          (routesData.percursos || []).map((route) => ({
-            ...route,
-            pontos: route.pontosInteresse,
-          })),
-        );
+        setRoutes(routesData.percursos || []);
         setChallenges(challengeData.desafios || []);
       })
       .catch((err) =>
         setError(`Não foi possível carregar o guia: ${err.message}`),
-      );
+      )
+      .finally(() => setLoading(false));
   }, []);
   useEffect(() => {
     if (!visitorToken) return undefined;
@@ -176,7 +173,7 @@ function GuidePage({
     activeRoute?.pontosInteresse?.map((point) => point?._id || point) || [];
   const visiblePoints = points.filter(
     (point) =>
-      `${point.titulo} ${point.descricao}`
+      `${point.titulo || ""} ${point.descricao || ""}`
         .toLowerCase()
         .includes(searchTerm.toLowerCase()) &&
       (!activeRoute || routePointIds.includes(point._id)),
@@ -260,7 +257,7 @@ function GuidePage({
         {!activePoint && (
           <h1>
             {tab === "Museu"
-              ? museum?.nome || "A inteligência tem uma história."
+              ? museum?.nome || "Museu"
               : tab === "Salas"
                 ? "Conheça as salas."
                 : tab === "Loja"
@@ -273,6 +270,7 @@ function GuidePage({
           </h1>
         )}
         {error && <div className="error-box">{error}</div>}
+        {loading && <p className="muted" role="status">A carregar conteúdos…</p>}
         {tab === "Ler QR" && (
           <section className="panel qr-visit-panel">
             <h2>Abrir um ponto de interesse</h2>
@@ -292,13 +290,15 @@ function GuidePage({
         )}
         {tab === "Museu" && (
           <>
-            <div className="guide-hero">
-              <span>ULTRON CORE · LISBOA</span>
-            </div>
-            <p>
-              {museum?.descricao ||
-                "Uma viagem crítica pelo engenho humano e pelos futuros que podemos construir."}
-            </p>
+            {museum?.imagem && (
+              <div
+                className="guide-hero"
+                style={{ backgroundImage: `linear-gradient(0deg, #151311c9, #15131115 75%), url("${imageUrl(museum.imagem)}")` }}
+                role="img"
+                aria-label={museum.nome || "Imagem do museu"}
+              />
+            )}
+            {museum?.descricao && <p>{museum.descricao}</p>}
             <p className="muted">
               {rooms.length} salas · {points.length} pontos de descoberta
             </p>
@@ -313,9 +313,8 @@ function GuidePage({
             <section className="panel visit-panel">
               <h2>Planeie a sua visita</h2>
               <p>
-                {museum?.horario || "Terça a domingo · 10:00–18:00"}
-                <br />
-                {museum?.morada || "Rua da Inovação, 42 · Lisboa"}
+                {museum?.horario || "Horário não disponível."}
+                {museum?.morada && <><br />{museum.morada}</>}
               </p>
               <button
                 className="secondary wide"
@@ -349,10 +348,18 @@ function GuidePage({
                 </button>
               </article>
             ))}
+            {!loading && !rooms.length && <p className="muted">Ainda não há salas publicadas.</p>}
           </div>
         )}
         {tab.startsWith("room:") && (
-          <div className="card-list">
+          <section>
+            <button className="back-link" onClick={() => setTab("Salas")}>← Voltar às salas</button>
+            <h2>{rooms.find((room) => room._id === tab.slice(5))?.nome}</h2>
+            <div className="section-title">
+              <h3>Pontos desta sala</h3>
+              <input aria-label="Pesquisar pontos nesta sala" placeholder="Pesquisar pontos" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            </div>
+            <div className="card-list">
             {visiblePoints
               .filter(
                 (point) => (point.sala?._id || point.sala) === tab.slice(5),
@@ -365,9 +372,11 @@ function GuidePage({
                   onOpen={() => setTab(`point:${point._id}`)}
                 />
               ))}
-          </div>
+            {!visiblePoints.some((point) => (point.sala?._id || point.sala) === tab.slice(5)) && <p className="muted">Não há pontos publicados nesta sala.</p>}
+            </div>
+          </section>
         )}
-        {["Explorar", "Salas"].includes(tab) && (
+        {tab === "Explorar" && (
           <>
             <div className="section-title">
               <h2>Pontos de interesse</h2>
@@ -386,6 +395,7 @@ function GuidePage({
                   onOpen={() => setTab(`point:${point._id}`)}
                 />
               ))}
+              {!loading && !visiblePoints.length && <p className="muted">Não foram encontrados pontos publicados.</p>}
             </div>
           </>
         )}
@@ -396,7 +406,7 @@ function GuidePage({
                 <h3>{route.nome}</h3>
                 <p>{route.descricao}</p>
                 <small>
-                  {route.duracaoEstimada} minutos · {route.pontos?.length || 0}{" "}
+                  {route.duracaoEstimada} minutos · {route.pontosInteresse?.length || 0}{" "}
                   pontos
                 </small>
                 <button
@@ -412,6 +422,7 @@ function GuidePage({
                 </button>
               </article>
             ))}
+            {!loading && !routes.length && <p className="muted">Ainda não há percursos publicados.</p>}
           </div>
         )}
         {tab.startsWith("route:") && (
@@ -588,7 +599,7 @@ function GuidePage({
           "Apoio",
         ].map((item) => (
           <button
-            className={tab === item ? "active" : ""}
+            className={tab === item || (item === "Salas" && tab.startsWith("room:")) ? "active" : ""}
             key={item}
             onClick={() => setTab(item)}
           >
@@ -881,61 +892,72 @@ function VisitorChat({ visitorToken, startVisit }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
-  async function load(sessionToken = visitorToken) {
+  const [sending, setSending] = useState(false);
+  const messagesRef = useRef(null);
+  async function load(sessionToken = visitorToken, signal) {
     if (!sessionToken) return;
     try {
-      const data = await api("/messages/visitante", { token: sessionToken });
-      setMessages(data.mensagens || []);
+      const data = await api("/messages/visitante?pagina=1&limite=100&ordem=desc", { token: sessionToken, signal });
+      setMessages((data.mensagens || []).reverse());
+      setError("");
     } catch (err) {
-      setError(err.message);
+      if (err.name !== "AbortError") setError(err.message);
     }
   }
   useEffect(() => {
     if (!visitorToken) return undefined;
+    const controller = new AbortController();
     let active = true;
-    const refresh = () => api("/messages/visitante?limite=100", { token: visitorToken })
-      .then((data) => {
-        if (active) setMessages(data.mensagens || []);
-      })
-      .catch((err) => {
-        if (active) setError(err.message);
-      });
+    let timer;
+    const refresh = async () => {
+      await load(visitorToken, controller.signal);
+      if (active) timer = window.setTimeout(refresh, 10000);
+    };
     refresh();
-    const timer = window.setInterval(refresh, 10000);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, [visitorToken]);
+  useEffect(() => {
+    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages]);
   async function send(event) {
     event.preventDefault();
-    if (!text.trim()) return;
-    const sessionToken = visitorToken || (await startVisit());
-    if (!sessionToken) return;
+    if (!text.trim() || sending) return;
+    setSending(true);
+    setError("");
     try {
+      const sessionToken = visitorToken || (await startVisit());
+      if (!sessionToken) return;
       await api("/messages/visitante", {
         token: sessionToken,
         method: "POST",
         body: { mensagem: text.trim() },
       });
       setText("");
-      load(sessionToken);
+      await load(sessionToken);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSending(false);
     }
   }
   return (
     <section className="panel visitor-chat">
       <h2>Conversa com o museu</h2>
-      <p>A equipa do museu está disponível para ajudar durante a visita.</p>
+      <p>A equipa do museu está disponível para ajudar durante a visita. A conversa fica associada à sessão atual.</p>
+      {!visitorToken && <button className="secondary" type="button" onClick={startVisit}>Iniciar visita para consultar o histórico</button>}
       {error && <div className="error-box">{error}</div>}
-      <div className="visitor-messages">
+      <div className="visitor-messages" ref={messagesRef} role="log" aria-live="polite" aria-label="Histórico da conversa">
         {messages.map((message) => (
           <p
             className={`chat-message ${message.remetente === "museu" ? "from-museum" : ""}`}
             key={message._id}
           >
-            {message.mensagem}
+            <span>{message.mensagem}</span>
+            <time dateTime={message.createdAt}>{message.remetente === "museu" ? "Museu" : "Você"} · {message.createdAt ? new Date(message.createdAt).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) : ""}</time>
           </p>
         ))}
         {!messages.length && (
@@ -949,8 +971,9 @@ function VisitorChat({ visitorToken, startVisit }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Escreva uma mensagem"
+          aria-label="Escreva uma mensagem para a equipa do museu"
         />
-        <button className="primary">Enviar</button>
+        <button className="primary" disabled={sending || !text.trim()}>{sending ? "A enviar…" : "Enviar"}</button>
       </form>
     </section>
   );

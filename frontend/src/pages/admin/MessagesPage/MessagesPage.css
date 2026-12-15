@@ -43,12 +43,29 @@
 .chat-window {
   display: flex;
   flex-direction: column;
-  justify-content: end;
   gap: 12px;
   padding: 20px;
   background: var(--surface);
   overflow-y: auto;
   max-height: 65vh;
+}
+
+.chat-window-heading {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+}
+
+.staff-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 220px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 4px;
+  scroll-behavior: smooth;
 }
 
 .chat-message {
@@ -58,6 +75,15 @@
   border-radius: 6px;
   background: var(--soft);
   color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-message time {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .chat-message.from-museum {
@@ -84,6 +110,8 @@
   display: grid;
   gap: 10px;
   min-height: 100px;
+  max-height: min(52vh, 480px);
+  overflow-y: auto;
   margin: 16px 0;
   padding: 12px;
   background: var(--soft);
@@ -101,6 +129,11 @@
 .visitor-chat form {
   display: flex;
   gap: 10px;
+}
+
+.visitor-chat form input {
+  flex: 1;
+  min-width: 0;
 }
 
 .chat-window form {
@@ -136,7 +169,19 @@
     padding: 14px;
   }
 
-  .chat-window form {
-    align-items: stretch;
+  .staff-messages {
+    min-height: 220px;
+    max-height: 45vh;
+  }
+
+  .messages-page .chat-window form,
+  .guide-page .visitor-chat form {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .messages-page .chat-window form button,
+  .guide-page .visitor-chat form button {
+    flex: 0 0 auto;
   }
 }

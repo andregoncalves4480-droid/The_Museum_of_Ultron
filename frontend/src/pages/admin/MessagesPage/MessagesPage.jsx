@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Eyebrow from "../../../components/common/Eyebrow";
 import { api } from "../../../services/api";
 import "./MessagesPage.css";
@@ -11,34 +11,56 @@ function MessagesPage({ token }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [loadingList, setLoadingList] = useState(false);
+  const messagesRef = useRef(null);
+  const selectedRef = useRef(null);
   const loadConversations = useCallback(async () => {
+    setLoadingList(true);
     try {
-      const data = await api("/messages/conversas?limite=100", { token });
+      const data = await api("/messages/conversas?pagina=1&limite=100&ordem=desc", { token });
       setConversations(data.conversas || []);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoadingList(false);
     }
   }, [token]);
-  useEffect(() => {
-    loadConversations();
-    const timer = window.setInterval(loadConversations, 15000);
-    return () => window.clearInterval(timer);
-  }, [loadConversations]);
-  async function openConversation(id) {
+  const refreshConversation = useCallback(async (id, markRead = false) => {
     setSelected(id);
-    setError("");
-    setLoading(true);
+    selectedRef.current = id;
+    if (markRead) setError("");
+    if (markRead) setLoading(true);
     try {
-      const data = await api(`/messages/conversas/${id}`, { token });
-      setMessages(data.mensagens || []);
-      await api(`/messages/conversas/${id}/lidas`, { token, method: "PATCH" });
-      await loadConversations();
+      const data = await api(`/messages/conversas/${id}?pagina=1&limite=100&ordem=desc`, { token });
+      if (selectedRef.current !== id) return;
+      setMessages((data.mensagens || []).reverse());
+      if (markRead) {
+        await api(`/messages/conversas/${id}/lidas`, { token, method: "PATCH" });
+        await loadConversations();
+      }
     } catch (err) {
-      setError(err.message);
+      if (selectedRef.current === id) setError(err.message);
     } finally {
-      setLoading(false);
+      if (markRead) setLoading(false);
     }
-  }
+  }, [loadConversations, token]);
+  useEffect(() => {
+    let active = true;
+    let timer;
+    const refresh = async () => {
+      await loadConversations();
+      if (selectedRef.current) await refreshConversation(selectedRef.current);
+      if (active) timer = window.setTimeout(refresh, 10000);
+    };
+    refresh();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [loadConversations, refreshConversation]);
+  useEffect(() => {
+    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages]);
   async function send(event) {
     event.preventDefault();
     if (!selected || !text.trim() || sending) return;
@@ -50,7 +72,7 @@ function MessagesPage({ token }) {
         body: { mensagem: text.trim() },
       });
       setText("");
-      await openConversation(selected);
+      await refreshConversation(selected);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -64,26 +86,31 @@ function MessagesPage({ token }) {
       {error && <div className="error-box">{error}</div>}
       <div className="chat-layout">
         <aside className="conversation-list">
+          {loadingList && !conversations.length && <p className="muted">A carregar conversas…</p>}
           {conversations.map((conversation) => (
             <button
               key={conversation._id}
               className={selected === conversation._id ? "selected" : ""}
-              onClick={() => openConversation(conversation._id)}
+              onClick={() => refreshConversation(conversation._id, true)}
             >
-              Sessão {String(conversation._id).slice(-6)}
-              <small>{conversation.mensagensNaoLidas || 0} por responder</small>
+              <strong>Sessão {String(conversation._id).slice(-6)}</strong>
+              <small>{conversation.mensagensNaoLidas ? `${conversation.mensagensNaoLidas} por responder` : "Sem mensagens por responder"}</small>
               <span className="conversation-preview">{conversation.ultimaMensagem}</span>
             </button>
           ))}
         </aside>
         <section className="chat-window">
+          {selected && <div className="chat-window-heading">Conversa · sessão {String(selected).slice(-6)}</div>}
           {!selected && <p className="muted">Escolha uma conversa para começar.</p>}
           {loading && <p className="muted">A carregar conversa…</p>}
-          {messages.map((message, index) => (
-            <p className={`chat-message ${message.remetente === "museu" ? "from-museum" : ""}`} key={message._id || index}>
-              {message.mensagem}
-            </p>
-          ))}
+          <div className="staff-messages" ref={messagesRef} role="log" aria-live="polite" aria-label="Histórico da conversa">
+            {messages.map((message, index) => (
+              <p className={`chat-message ${message.remetente === "museu" ? "from-museum" : ""}`} key={message._id || index}>
+                <span>{message.mensagem}</span>
+                <time dateTime={message.createdAt}>{message.remetente === "museu" ? "Museu" : "Visitante"} · {message.createdAt ? new Date(message.createdAt).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) : ""}</time>
+              </p>
+            ))}
+          </div>
           {selected && (
             <form onSubmit={send}>
               <input
@@ -92,6 +119,7 @@ function MessagesPage({ token }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Escrever uma resposta"
+                aria-label="Escrever uma resposta ao visitante"
               />
               <button className="primary" disabled={sending || !text.trim()}>{sending ? "A enviar…" : "Enviar"}</button>
             </form>

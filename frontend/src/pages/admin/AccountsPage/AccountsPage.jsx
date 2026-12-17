@@ -233,7 +233,7 @@ function AccountsPage({ token, notify, currentUserId }) {
                             onClick={() => update(account, "rejeitar")}
                           />
                         </>
-                      ) : account.estado === "aprovado" ? (
+                      ) : account.estado === "ativo" ? (
                         <>
                           <select
                             aria-label={`Perfil de ${account.nome}`}

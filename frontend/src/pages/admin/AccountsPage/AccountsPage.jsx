@@ -38,7 +38,6 @@ function AccountsPage({ token, notify, currentUserId }) {
     }
   }, [token]);
   useEffect(() => {
-
     void load();
   }, [load]);
 
@@ -59,11 +58,14 @@ function AccountsPage({ token, notify, currentUserId }) {
           return load();
         },
       );
-      if (refreshed) if (action === "Aprovar") notify("Conta aprovada."); else if (action === "Rejeitar") notify("Conta rejeitada.");
-      else
-        notify(
-          "A alteração foi guardada, mas não foi possível atualizar a lista. Recarregue a página.",
-        );
+      if (refreshed)
+        if (action === "aprovar") notify("Conta aprovada.");
+        else if (action === "rejeitar") notify("Conta rejeitada.");
+        else if (action === "rever") notify("Conta marcada como pendente.");
+        else
+          notify(
+            "A alteração foi guardada, mas não foi possível atualizar a lista. Recarregue a página.",
+          );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -228,7 +230,7 @@ function AccountsPage({ token, notify, currentUserId }) {
                             onClick={() => update(account, "rejeitar")}
                           />
                         </>
-                      ) : (
+                      ) : account.estado === "aprovado" ? (
                         <>
                           <select
                             aria-label={`Perfil de ${account.nome}`}
@@ -264,6 +266,13 @@ function AccountsPage({ token, notify, currentUserId }) {
                             />
                           )}
                         </>
+                      ) : (
+                        <IconButton
+                          icon="review"
+                          label="Rever Conta"
+                          disabled={pending}
+                          onClick={() => update(account, "rever")}
+                        />
                       )}
                     </div>
                   </td>
@@ -294,6 +303,14 @@ function IconButton({ icon, label, onClick, disabled, danger = false }) {
         <path d="m9 9 6 6m0-6-6 6" />
       </>
     ),
+    review: (
+      <>
+        <path d="M12 3 5 6v6c0 4.6 3 8.1 7 9 4-.9 7-4.4 7-9V6l-7-3Z" />
+        <circle cx="11.5" cy="11.5" r="2.5" />
+        <path d="m13.5 13.5 2 2" />
+      </>
+    ),
+
     deactivate: (
       <>
         <circle cx="12" cy="12" r="9" />

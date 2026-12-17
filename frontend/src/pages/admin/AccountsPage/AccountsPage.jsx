@@ -46,9 +46,13 @@ function AccountsPage({ token, notify, currentUserId }) {
     pendingAccountRef.current = true;
     setPendingAccountId(account._id);
     setError("");
+    var actionText = "";
+    if (action === "aprovar") actionText = "aprovar";
+    else if (action === "rejeitar") actionText = "rejeitar";
+    else if (action === "pendente") actionText = "rever";
     try {
       const refreshed = await withMutationFeedback(
-        `A ${action} conta…`,
+        `A ${actionText} conta…`,
         async () => {
           await api(`/admin/users/${account._id}/${action}`, {
             token,
@@ -61,7 +65,6 @@ function AccountsPage({ token, notify, currentUserId }) {
       if (refreshed)
         if (action === "aprovar") notify("Conta aprovada.");
         else if (action === "rejeitar") notify("Conta rejeitada.");
-        else if (action === "rever") notify("Conta marcada como pendente.");
         else
           notify(
             "A alteração foi guardada, mas não foi possível atualizar a lista. Recarregue a página.",
@@ -271,7 +274,7 @@ function AccountsPage({ token, notify, currentUserId }) {
                           icon="review"
                           label="Rever Conta"
                           disabled={pending}
-                          onClick={() => update(account, "rever")}
+                          onClick={() => update(account, "pendente")}
                         />
                       )}
                     </div>

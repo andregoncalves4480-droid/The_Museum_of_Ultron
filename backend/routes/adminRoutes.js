@@ -7,6 +7,7 @@ const {
     listarPendentes,
     aprovarUtilizador,
     rejeitarUtilizador,
+    reverUtilizador,
     alterarPerfil,
     desativarUtilizador,
     reativarUtilizador,
@@ -32,6 +33,9 @@ router.patch('/users/:id/aprovar', aprovarUtilizador);
 
 // Rejeitar utilizador
 router.patch('/users/:id/rejeitar', rejeitarUtilizador);
+
+// Rever utilizador
+router.patch('/users/:id/rever', reverUtilizador);
 
 // Alterar perfil
 router.patch('/users/:id/role', alterarPerfil);

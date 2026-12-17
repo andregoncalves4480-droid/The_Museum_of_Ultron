@@ -272,7 +272,44 @@ const rejeitarUtilizador = async (req, res) => {
         });
     }
 };
+// Rejeitar registo de utilizador
+const reverUtilizador = async (req, res) => {
+    try {
+        const utilizador = await User.findById(req.params.id);
 
+        if (!utilizador) {
+            return res.status(404).json({
+                mensagem: 'Utilizador não encontrado.'
+            });
+        }
+
+        if (utilizador.estado !== 'rejeitado') {
+            return res.status(400).json({
+                mensagem: 'Este utilizador não está rejeitado.'
+            });
+        }
+
+        utilizador.estado = 'pendente';
+        await utilizador.save();
+
+        res.status(200).json({
+            mensagem: 'Registo reverteido com sucesso!',
+            utilizador: {
+                id: utilizador._id,
+                nome: utilizador.nome,
+                email: utilizador.email,
+                estado: utilizador.estado
+            }
+        });
+
+    } catch (error) {
+        console.error('Erro ao rever utilizador:', error);
+
+        res.status(500).json({
+            mensagem: 'Erro ao rever utilizador.'
+        });
+    }
+};
 // Alterar perfil de um utilizador
 const alterarPerfil = async (req, res) => {
     try {
@@ -582,6 +619,7 @@ module.exports = {
     listarPendentes,
     aprovarUtilizador,
     rejeitarUtilizador,
+    reverUtilizador,
     alterarPerfil,
     desativarUtilizador,
     reativarUtilizador,

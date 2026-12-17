@@ -46,13 +46,9 @@ function AccountsPage({ token, notify, currentUserId }) {
     pendingAccountRef.current = true;
     setPendingAccountId(account._id);
     setError("");
-    var actionText = "";
-    if (action === "aprovar") actionText = "aprovar";
-    else if (action === "rejeitar") actionText = "rejeitar";
-    else if (action === "pendente") actionText = "rever";
     try {
       const refreshed = await withMutationFeedback(
-        `A ${actionText} conta…`,
+        `A ${action} conta…`,
         async () => {
           await api(`/admin/users/${account._id}/${action}`, {
             token,
@@ -274,7 +270,7 @@ function AccountsPage({ token, notify, currentUserId }) {
                           icon="review"
                           label="Rever Conta"
                           disabled={pending}
-                          onClick={() => update(account, "pendente")}
+                          onClick={() => update(account, "rever")}
                         />
                       )}
                     </div>

@@ -38,10 +38,10 @@ function AccountsPage({ token, notify, currentUserId }) {
     }
   }, [token]);
   useEffect(() => {
-    // This effect synchronizes the account list with the authenticated token.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
     void load();
   }, [load]);
+
   async function update(account, action, body) {
     if (pendingAccountRef.current) return;
     pendingAccountRef.current = true;
@@ -49,7 +49,7 @@ function AccountsPage({ token, notify, currentUserId }) {
     setError("");
     try {
       const refreshed = await withMutationFeedback(
-        "A atualizar conta…",
+        `A ${action} conta…`,
         async () => {
           await api(`/admin/users/${account._id}/${action}`, {
             token,
@@ -59,10 +59,10 @@ function AccountsPage({ token, notify, currentUserId }) {
           return load();
         },
       );
-      if (refreshed) notify("Conta atualizada.");
+      if (refreshed) if (action === "Aprovar") notify("Conta aprovada."); else if (action === "Rejeitar") notify("Conta rejeitada.");
       else
         notify(
-          "A alteração foi guardada, mas não foi possível atualizar a lista. Recarrega a página.",
+          "A alteração foi guardada, mas não foi possível atualizar a lista. Recarregue a página.",
         );
     } catch (err) {
       setError(err.message);
@@ -71,6 +71,7 @@ function AccountsPage({ token, notify, currentUserId }) {
       setPendingAccountId("");
     }
   }
+
   async function createAccount(event) {
     event.preventDefault();
     if (creatingRef.current) return;

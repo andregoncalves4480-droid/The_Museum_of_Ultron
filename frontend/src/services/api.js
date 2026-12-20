@@ -17,7 +17,7 @@ async function withMutationFeedback(message, operation) {
 async function sendRequest(path, { token, method, bodyText, signal }) {
   let response
   const timeoutController = new AbortController()
-  const timeout = setTimeout(() => timeoutController.abort(), 20000)
+  const timeout = setTimeout(() => timeoutController.abort(), 60000)
   const requestSignal = signal
     ? AbortSignal.any([signal, timeoutController.signal])
     : timeoutController.signal

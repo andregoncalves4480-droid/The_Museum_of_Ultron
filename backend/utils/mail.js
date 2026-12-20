@@ -7,9 +7,9 @@ async function send(to, subject, text) {
         host: SMTP_HOST,
         port: Number(SMTP_PORT),
         secure: Number(SMTP_PORT) === 465,
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
+        connectionTimeout: 30000,
+        greetingTimeout: 30000,
+        socketTimeout: 30000,
         auth: { user: SMTP_USER, pass: SMTP_PASS.replace(/\s/g, '') }
     });
     return transporter.sendMail({ from: SMTP_FROM, to, subject, text });

@@ -62,10 +62,12 @@ function QRLoginPage({ token, incomingToken, onLogin }) {
     ? `${window.location.origin}/#qr?token=${encodeURIComponent(qr)}`
     : "";
   return (
-    <section className="page narrow">
-      <Eyebrow>SESSÃO SEGURA</Eyebrow>
+    <div className="auth-layout qr-auth-layout">
+      <section className="auth-art"><span>HUMANO. ARTIFICIAL. EXTRAORDINÁRIO.</span><h1>Uma sessão. Um gesto.</h1><p>Autoriza este dispositivo com a segurança do teu QR de sessão.</p></section>
+      <section className="auth-form qr-auth-form">
+      <Eyebrow>ACESSO / SESSÃO SEGURA</Eyebrow>
       <h1>Entrar com QR</h1>
-      <p>Leia o QR com a câmara ou tire/carregue uma fotografia do código.</p>
+      <p>Leia o QR com a câmara ou carregue uma fotografia do código.</p>
       {error && <div className="error-box">{error}</div>}
       {token && (
         <button className="secondary" onClick={generate}>
@@ -117,7 +119,8 @@ function QRLoginPage({ token, incomingToken, onLogin }) {
         </label>
         <button className="primary">Validar código</button>
       </form>
-    </section>
+      </section>
+    </div>
   );
 }
 

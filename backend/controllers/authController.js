@@ -221,7 +221,15 @@ const sendPasswordReset = async (req, res) => {
         user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000);
         await user.save();
         const link = `${process.env.FRONTEND_URL || 'http://localhost:5173'}#reset-password?token=${raw}`;
-        await mail.send(email, 'Reposição da palavra-passe', `Para escolher uma nova palavra-passe, abre: ${link}\nO link expira em 1 hora.`);
+        try {
+            await mail.send(email, 'Reposição da palavra-passe', `Para escolher uma nova palavra-passe, abre: ${link}\nO link expira em 1 hora.`);
+        } catch (mailError) {
+            user.passwordResetTokenHash = undefined;
+            user.passwordResetExpires = undefined;
+            await user.save();
+            console.error('Erro SMTP ao pedir reposição de password:', mailError.message);
+            return res.status(503).json({ mensagem: 'Não foi possível enviar o email. Verifica a configuração SMTP.' });
+        }
     }
     return res.json({ mensagem: 'Se existir uma conta para esse email, receberás um link de reposição.' });
 };

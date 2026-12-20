@@ -126,7 +126,16 @@ const alterarEmail = async (req, res) => {
         utilizador.emailChangeExpires = new Date(Date.now() + 60 * 60 * 1000);
         await utilizador.save();
         const link = `${process.env.FRONTEND_URL || 'http://localhost:5173'}#confirm-email?token=${raw}`;
-        await mail.send(utilizador.email, 'Confirmação da alteração de email', `Foi pedida a alteração do email da tua conta para ${novoEmail}. Confirma aqui: ${link}\nO link expira em 1 hora.`);
+        try {
+            await mail.send(utilizador.email, 'Confirmação da alteração de email', `Foi pedida a alteração do email da tua conta para ${novoEmail}. Confirma aqui: ${link}\nO link expira em 1 hora.`);
+        } catch (mailError) {
+            utilizador.pendingEmail = undefined;
+            utilizador.emailChangeTokenHash = undefined;
+            utilizador.emailChangeExpires = undefined;
+            await utilizador.save();
+            console.error('Erro SMTP ao pedir alteração de email:', mailError.message);
+            return res.status(503).json({ mensagem: 'Não foi possível enviar o email de confirmação. Verifica a configuração SMTP.' });
+        }
         res.status(202).json({ mensagem: 'Enviámos um link de confirmação para o teu email atual.' });
 
     } catch (error) {

@@ -16,6 +16,11 @@ async function withMutationFeedback(message, operation) {
 
 async function sendRequest(path, { token, method, bodyText, signal }) {
   let response
+  const timeoutController = new AbortController()
+  const timeout = setTimeout(() => timeoutController.abort(), 20000)
+  const requestSignal = signal
+    ? AbortSignal.any([signal, timeoutController.signal])
+    : timeoutController.signal
   try {
     response = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
@@ -24,12 +29,14 @@ async function sendRequest(path, { token, method, bodyText, signal }) {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       ...(bodyText !== undefined ? { body: bodyText } : {}),
-      signal,
+      signal: requestSignal,
     })
   } catch (error) {
+    clearTimeout(timeout)
     if (error.name === 'AbortError') throw error
     throw new Error('Não foi possível contactar o servidor. Verifica a ligação e tenta novamente.', { cause: error })
   }
+  clearTimeout(timeout)
   const responseBody = await response.text()
   let data
   try {

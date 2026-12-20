@@ -17,8 +17,8 @@ function serializeQR(svg) {
   return new XMLSerializer().serializeToString(clone)
 }
 
-async function downloadQR(format = 'png', filename = 'qr-code') {
-  const svg = document.querySelector('#generated-qr')
+async function downloadQR(format = 'png', filename = 'qr-code', elementId = 'generated-qr') {
+  const svg = document.getElementById(elementId)
   if (!svg) throw new Error('O QR Code ainda não está disponível para descarregar.')
 
   const markup = serializeQR(svg)

@@ -29,8 +29,34 @@
 }
 
 .profile-account,
-.profile-password {
+.profile-password,
+.profile-login-qr {
   align-self: start
+}
+
+.profile-qr-result {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.profile-qr-result svg {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.profile-qr-result small,
+.profile-login-qr > p {
+  color: var(--muted);
+}
+
+.profile-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 @media(max-width:720px) {

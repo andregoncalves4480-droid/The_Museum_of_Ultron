@@ -180,11 +180,16 @@ export function PointsPage({ resource, token, role, notify }) {
       const refreshed = await withMutationFeedback(
         "A guardar conteúdo…",
         async () => {
-          await api(path, {
+          const result = await api(path, {
             token: sessionToken,
             method: form._id ? "PATCH" : "POST",
             body: values,
           });
+          if (isPoints && result.ponto?.qrToken) {
+            setQrUrl(`${window.location.origin}/#qr-point=${encodeURIComponent(result.ponto.qrToken)}`);
+            setQrPointTitle(result.ponto.titulo || form.titulo);
+            setQrPointId(result.ponto._id);
+          }
           return load();
         },
       );
@@ -648,6 +653,17 @@ export function PointsPage({ resource, token, role, notify }) {
             </button>
             <Eyebrow>CONTEÚDOS</Eyebrow>
             <h2>{form._id ? "Editar registo" : "Novo registo"}</h2>
+            {isPoints && !form._id && canPublish && (
+              <label className="point-qr-create-option">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.gerarQR)}
+                  onChange={(event) => setForm({ ...form, gerarQR: event.target.checked })}
+                />
+                Gerar também um QR Code para este ponto
+                <small>O código ficará disponível na guide e poderá ser descarregado.</small>
+              </label>
+            )}
             {error && (
               <div className="error-box" role="alert">
                 {error}

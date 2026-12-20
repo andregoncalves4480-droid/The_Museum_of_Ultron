@@ -345,3 +345,23 @@ td.actions {
   font-size: 18px;
 }
 
+.point-qr-create-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 7px 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+}
+
+.point-qr-create-option input {
+  margin: 3px 0 0;
+  accent-color: var(--red);
+}
+
+.point-qr-create-option small {
+  grid-column: 2;
+  color: var(--muted);
+}

@@ -1,7 +1,9 @@
 import { useState } from "react";
+import QRCode from "react-qr-code";
 import { api } from "../../../services/api";
 import Eyebrow from "../../../components/common/Eyebrow";
 import { readImageFile } from "../../../components/common/readImageFile";
+import { downloadQR } from "../../../components/common/downloadQR";
 import {
   imageUrl,
   fallbackImageOnError,
@@ -17,6 +19,27 @@ function ProfilePage({ token, user, notify, onLogout, loggingOut = false }) {
   const [email, setEmail] = useState(user?.email || "");
   const [photo, setPhoto] = useState(user?.fotoPerfil || "");
   const [error, setError] = useState("");
+  const [loginQR, setLoginQR] = useState("");
+  const [qrExpiry, setQrExpiry] = useState("");
+  const [generatingQR, setGeneratingQR] = useState(false);
+  const loginUrl = loginQR
+    ? `${window.location.origin}/#qr?token=${encodeURIComponent(loginQR)}`
+    : "";
+
+  async function generateLoginQR() {
+    setError("");
+    setGeneratingQR(true);
+    try {
+      const result = await api("/auth/qr-login/gerar", { token, method: "POST" });
+      setLoginQR(result.qrToken);
+      setQrExpiry(result.expiresAt);
+      notify("QR de início de sessão gerado. É válido durante dois minutos e só pode ser usado uma vez.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGeneratingQR(false);
+    }
+  }
   async function save(event) {
     event.preventDefault();
     try {
@@ -162,6 +185,23 @@ function ProfilePage({ token, user, notify, onLogout, loggingOut = false }) {
             </label>
             <button className="primary">Atualizar password</button>
           </form>
+        </section>
+        <section className="panel profile-login-qr">
+          <h2>Iniciar sessão com QR</h2>
+          <p>Gera um código para iniciar sessão noutro dispositivo. Cada código pode ser usado uma vez e expira ao fim de dois minutos.</p>
+          <button className="primary" type="button" disabled={generatingQR} onClick={generateLoginQR}>
+            {generatingQR ? "A gerar…" : loginQR ? "Gerar novo QR" : "Gerar QR de início de sessão"}
+          </button>
+          {loginQR && (
+            <div className="profile-qr-result">
+              <QRCode id="profile-login-qr" value={loginUrl} size={192} />
+              <small>Válido até {new Date(qrExpiry).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })} · utilização única</small>
+              <div className="profile-qr-actions">
+                <button className="secondary" type="button" onClick={() => downloadQR("png", "qr-inicio-sessao.png", "profile-login-qr").catch((err) => setError(err.message))}>Descarregar PNG</button>
+                <button className="secondary" type="button" onClick={() => downloadQR("svg", "qr-inicio-sessao.svg", "profile-login-qr").catch((err) => setError(err.message))}>Descarregar SVG</button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </section>

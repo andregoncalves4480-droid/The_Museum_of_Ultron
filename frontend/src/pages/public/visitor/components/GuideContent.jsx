@@ -3,9 +3,15 @@ import {
   fallbackImageOnError,
   validHttpUrl,
 } from "../../../../components/common/imageUrl";
+import QRCode from "react-qr-code";
+import { downloadQR } from "../../../../components/common/downloadQR";
 import "./GuideContent.css";
 
 export function PointCard({ point, onVisit, onOpen }) {
+  const qrUrl = point.qrToken
+    ? `${window.location.origin}/#qr-point=${encodeURIComponent(point.qrToken)}`
+    : "";
+  const qrId = `guide-point-qr-${point._id}`;
   return (
     <article className="content-card guide-content-card">
       <img
@@ -27,6 +33,22 @@ export function PointCard({ point, onVisit, onOpen }) {
           Marcar como visitado
         </button>
       </div>
+      {qrUrl && (
+        <div className="guide-point-qr">
+          <div>
+            <strong>QR deste ponto</strong>
+            <small>Abre diretamente esta informação no guia.</small>
+            <button
+              className="secondary"
+              type="button"
+              onClick={() => downloadQR("png", `qr-${(point.titulo || "ponto").replace(/[^\p{L}\p{N}-]+/gu, "-")}.png`, qrId).catch((err) => window.alert(err.message))}
+            >
+              Descarregar QR
+            </button>
+          </div>
+          <QRCode id={qrId} value={qrUrl} size={104} />
+        </div>
+      )}
     </article>
   );
 }

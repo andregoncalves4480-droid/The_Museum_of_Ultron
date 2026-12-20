@@ -103,7 +103,7 @@ function MuseumApp() {
   }, [])
 
   useEffect(() => {
-    if (!visitorToken) {
+    if (!visitorToken || !screen.startsWith('guide')) {
       setVisitorSessionChecked(true)
       return undefined
     }
@@ -118,7 +118,7 @@ function MuseumApp() {
     return () => { active = false }
   // Validate a stored visitor session once when it is loaded or replaced.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visitorToken, invalidateVisitorSession])
+  }, [visitorToken, screen, invalidateVisitorSession])
 
   useEffect(() => {
     const change = () => {
@@ -193,7 +193,8 @@ function MuseumApp() {
     async function checkNotifications() {
       let checkingVisitorSession = false
       try {
-        if (token && ['administrador', 'gestor', 'utilizador'].includes(user?.role)) {
+        const staffNotificationsScreen = ['dashboard', 'messages', 'orders'].includes(screen)
+        if (token && staffNotificationsScreen && ['administrador', 'gestor', 'utilizador'].includes(user?.role)) {
           const [conversationData, orderData] = await Promise.all([
             api('/messages/conversas?pagina=1&limite=50', { token }),
             api('/orders?pagina=1&limite=10', { token }),

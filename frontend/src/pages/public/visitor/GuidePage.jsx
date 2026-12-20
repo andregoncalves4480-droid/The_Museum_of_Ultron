@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../../services/api";
 import Eyebrow from "../../../components/common/Eyebrow";
 import {
@@ -230,15 +230,7 @@ function GuidePage({
           </p>
         )}
         {tab === "Ler QR" && <QRSection onRead={openScannedQR} />}
-        {false && tab === "Ler QR" && (
-          <section className="panel qr-visit-panel">
-            <h2>Abrir um ponto de interesse</h2>
-            <p>
-              Aponte a câmara ao QR do museu ou tire uma fotografia ao código.
-            </p>
-            <QRReader onRead={openScannedQR} />
-          </section>
-        )}
+        
         {activePoint && (
           <PointDetail
             point={activePoint}
@@ -264,34 +256,7 @@ function GuidePage({
             onOpenRoom={(id) => setTab(`room:${id}`)}
           />
         )}
-        {false && tab === "Salas" && (
-          <div className="card-list">
-            {rooms.map((room) => (
-              <article className="content-card" key={room._id}>
-                <img
-                  className="guide-card-image"
-                  src={imageUrl(room.imagem)}
-                  alt={room.nome}
-                  onError={fallbackImageOnError}
-                />
-                <h3>{room.nome}</h3>
-                <p>{room.descricao}</p>
-                <small>
-                  {room.piso ? `Piso ${room.piso}` : "Museu Ultron Core"}
-                </small>
-                <button
-                  className="secondary"
-                  onClick={() => setTab(`room:${room._id}`)}
-                >
-                  Explorar sala →
-                </button>
-              </article>
-            ))}
-            {!loading && !rooms.length && (
-              <p className="muted">Ainda não há salas publicadas.</p>
-            )}
-          </div>
-        )}
+        
         {tab.startsWith("room:") && (
           <section>
             <button className="back-link" onClick={() => setTab("Salas")}>
@@ -338,33 +303,7 @@ function GuidePage({
             onOpen={(id) => setTab(`point:${id}`)}
           />
         )}
-        {false && tab === "Explorar" && (
-          <>
-            <div className="section-title">
-              <h2>Pontos de interesse</h2>
-              <input
-                placeholder="Pesquisar pontos"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <div className="card-list">
-              {visiblePoints.map((point) => (
-                <PointCard
-                  key={point._id}
-                  point={point}
-                  onVisit={markVisited}
-                  onOpen={() => setTab(`point:${point._id}`)}
-                />
-              ))}
-              {!loading && !visiblePoints.length && (
-                <p className="muted">
-                  Não foram encontrados pontos publicados.
-                </p>
-              )}
-            </div>
-          </>
-        )}
+        
         {tab === "Percursos" && (
           <RoutesSection
             routes={routes}
@@ -374,34 +313,7 @@ function GuidePage({
             onStart={(id) => setTab(`route:${id}`)}
           />
         )}
-        {false && tab === "Percursos" && (
-          <div className="card-list">
-            {routes.map((route) => (
-              <article className="content-card" key={route._id}>
-                <h3>{route.nome}</h3>
-                <p>{route.descricao}</p>
-                <small>
-                  {route.duracaoEstimada} minutos ·{" "}
-                  {route.pontosInteresse?.length || 0} pontos
-                </small>
-                <button
-                  className="primary"
-                  onClick={async () => {
-                    if (!visitorToken) {
-                      const sessionToken = await startVisit();
-                      if (sessionToken) setTab(`route:${route._id}`);
-                    } else setTab(`route:${route._id}`);
-                  }}
-                >
-                  Começar percurso
-                </button>
-              </article>
-            ))}
-            {!loading && !routes.length && (
-              <p className="muted">Ainda não há percursos publicados.</p>
-            )}
-          </div>
-        )}
+        
         {tab.startsWith("route:") && (
           <div className="card-list">
             {visiblePoints.map((point) => (
@@ -422,36 +334,7 @@ function GuidePage({
             onRate={() => setTab("Satisfação")}
           />
         )}
-        {false && tab === "Visita" && (
-          <section className="panel">
-            <h2>A minha visita</h2>
-            {visitorToken ? (
-              <>
-                <p>
-                  {progress?.progresso?.pontosVisitados || 0} pontos visitados ·{" "}
-                  {progress?.progresso?.desafiosRespondidos || 0} desafios
-                  respondidos · {progress?.progresso?.pontosObtidos || 0} pontos
-                </p>
-                <button
-                  className="primary"
-                  onClick={() => setTab("Satisfação")}
-                >
-                  Avaliar visita
-                </button>
-              </>
-            ) : (
-              <>
-                <p>
-                  Inicie uma visita para guardar o seu progresso neste
-                  dispositivo.
-                </p>
-                <button className="primary" onClick={startVisit}>
-                  Iniciar visita
-                </button>
-              </>
-            )}
-          </section>
-        )}
+        
         {tab === "Desafios" && (
           <ChallengesSection
             challenges={challenges}
@@ -484,86 +367,7 @@ function GuidePage({
             onCheckout={() => setCheckout(true)}
           />
         )}
-        {false && tab === "Loja" && (
-          <>
-            <div className="card-list">
-              {products.map((product) => (
-                <article className="content-card" key={product._id}>
-                  <img
-                    className="guide-card-image"
-                    src={imageUrl(product.imagem)}
-                    alt={product.nome}
-                    onError={fallbackImageOnError}
-                  />
-                  <h3>{product.nome}</h3>
-                  <p>{product.descricao}</p>
-                  <strong>{Number(product.preco).toFixed(2)} €</strong>
-                  <small>Stock disponível: {product.stock}</small>
-                  <button
-                    className="primary"
-                    disabled={!product.stock}
-                    onClick={() =>
-                      setCart((items) => {
-                        const existing = items.find(
-                          (item) => item._id === product._id,
-                        );
-                        return existing
-                          ? items.map((item) =>
-                              item._id === product._id
-                                ? { ...item, quantidade: item.quantidade + 1 }
-                                : item,
-                            )
-                          : [...items, { ...product, quantidade: 1 }];
-                      })
-                    }
-                  >
-                    Adicionar ao carrinho
-                  </button>
-                </article>
-              ))}
-            </div>
-            <section className="panel cart-panel">
-              <h2>
-                Carrinho ·{" "}
-                {cart.reduce((sum, item) => sum + item.quantidade, 0)}
-              </h2>
-              {cart.map((item) => (
-                <p key={item._id}>
-                  {item.nome} × {item.quantidade}{" "}
-                  <button
-                    className="plain-button"
-                    onClick={() =>
-                      setCart((items) =>
-                        items.filter((product) => product._id !== item._id),
-                      )
-                    }
-                  >
-                    Remover
-                  </button>
-                </p>
-              ))}
-              <strong>
-                Total:{" "}
-                {cart
-                  .reduce((sum, item) => sum + item.preco * item.quantidade, 0)
-                  .toFixed(2)}{" "}
-                €
-              </strong>
-              <button
-                className="primary"
-                disabled={!cart.length || !visitorToken}
-                onClick={() => setCheckout(true)}
-              >
-                Finalizar encomenda
-              </button>
-              {!visitorToken && (
-                <button className="secondary" onClick={startVisit}>
-                  Inicie uma visita para comprar
-                </button>
-              )}
-            </section>
-          </>
-        )}
+        
         {tab === "Encomendas" && <OrdersSection visitorToken={visitorToken} />}
         {checkout && (
           <div className="modal-backdrop">
@@ -631,288 +435,6 @@ function GuidePage({
   );
 }
 
-function SatisfactionForm({ visitorToken, startVisit, notify }) {
-  const [form, setForm] = useState({
-    avaliacaoGeral: 5,
-    clarezaInformacao: 5,
-    comentario: "",
-  });
-  const [error, setError] = useState("");
-  async function submit(event) {
-    event.preventDefault();
-    try {
-      const sessionToken = visitorToken || (await startVisit());
-      if (!sessionToken) return;
-      const data = await api("/satisfaction", {
-        token: sessionToken,
-        method: "POST",
-        body: {
-          ...form,
-          avaliacaoGeral: Number(form.avaliacaoGeral),
-          clarezaInformacao: Number(form.clarezaInformacao),
-        },
-      });
-      notify(data.mensagem || "Obrigado pela sua avaliação.");
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-  return (
-    <form className="stack-form panel" onSubmit={submit}>
-      <h2>Avalie a visita</h2>
-      {error && <div className="error-box">{error}</div>}
-      <label>
-        Classificação global (1–5)
-        <select
-          value={form.avaliacaoGeral}
-          onChange={(e) => setForm({ ...form, avaliacaoGeral: e.target.value })}
-        >
-          {[1, 2, 3, 4, 5].map((score) => (
-            <option key={score}>{score}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Clareza dos conteúdos (1–5)
-        <select
-          value={form.clarezaInformacao}
-          onChange={(e) =>
-            setForm({ ...form, clarezaInformacao: e.target.value })
-          }
-        >
-          {[1, 2, 3, 4, 5].map((score) => (
-            <option key={score}>{score}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Comentário (opcional)
-        <textarea
-          value={form.comentario}
-          onChange={(e) => setForm({ ...form, comentario: e.target.value })}
-        />
-      </label>
-      <button className="primary">Enviar avaliação</button>
-    </form>
-  );
-}
-
-function VisitorOrders({ visitorToken }) {
-  const [orders, setOrders] = useState([]);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (visitorToken)
-      api("/orders/minhas", { token: visitorToken })
-        .then((data) => setOrders(data.encomendas || []))
-        .catch((err) => setError(err.message));
-  }, [visitorToken]);
-  return (
-    <div className="card-list">
-      {error && <div className="error-box">{error}</div>}
-      {orders.map((order) => (
-        <article className="content-card" key={order._id}>
-          <h3>Encomenda {order._id.slice(-6)}</h3>
-          <p>
-            {order.estado} · {Number(order.total).toFixed(2)} €
-          </p>
-          <small>{new Date(order.createdAt).toLocaleDateString("pt-PT")}</small>
-        </article>
-      ))}
-      {!orders.length && <p className="muted">Ainda não tem encomendas.</p>}
-    </div>
-  );
-}
-
-function ChallengeCards({ challenges, visitorToken, startVisit, notify }) {
-  const [answers, setAnswers] = useState({});
-  const [results, setResults] = useState({});
-  const [error, setError] = useState("");
-  async function answer(event, challenge) {
-    event.preventDefault();
-    const sessionToken = visitorToken || (await startVisit());
-    if (!sessionToken) return;
-    try {
-      const result = await api(`/challenges/${challenge._id}/responder`, {
-        token: sessionToken,
-        method: "POST",
-        body: { respostaEscolhida: Number(answers[challenge._id]) },
-      });
-      setResults({ ...results, [challenge._id]: result });
-      notify(result.mensagem || "Resposta registada.");
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-  return (
-    <div className="card-list">
-      {error && <div className="error-box">{error}</div>}
-      {challenges.map((challenge) => (
-        <form
-          className="content-card challenge-card"
-          key={challenge._id}
-          onSubmit={(event) => answer(event, challenge)}
-        >
-          <h3>{challenge.pergunta}</h3>
-          <small>
-            {challenge.pontoInteresse?.titulo || "Desafio"} · {challenge.pontos}{" "}
-            pontos
-          </small>
-          {challenge.opcoes?.map((option, index) => (
-            <label className="option-row" key={option}>
-              <input
-                type="radio"
-                name={challenge._id}
-                required
-                checked={Number(answers[challenge._id]) === index}
-                onChange={() =>
-                  setAnswers({ ...answers, [challenge._id]: index })
-                }
-              />
-              {option}
-            </label>
-          ))}
-          {results[challenge._id] ? (
-            <p>
-              {results[challenge._id].correta
-                ? "Resposta correta!"
-                : "Resposta registada."}{" "}
-              · +{results[challenge._id].pontosObtidos || 0} pontos
-            </p>
-          ) : (
-            <button className="primary">Responder</button>
-          )}
-        </form>
-      ))}
-      {!challenges.length && (
-        <p className="muted">Ainda não há desafios publicados.</p>
-      )}
-    </div>
-  );
-}
-
-function VisitorChat({ visitorToken, onVisitorSessionInvalid, startVisit }) {
-  const [messages, setMessages] = useState([]);
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  const [sending, setSending] = useState(false);
-  const messagesRef = useRef(null);
-  async function load(sessionToken = visitorToken, signal) {
-    if (!sessionToken) return;
-    try {
-      const data = await api(
-        "/messages/visitante?pagina=1&limite=100&ordem=desc",
-        { token: sessionToken, signal },
-      );
-      setMessages((data.mensagens || []).reverse());
-      setError("");
-    } catch (err) {
-      if (err.name !== "AbortError") {
-        if (err.status === 401) onVisitorSessionInvalid?.(sessionToken);
-        else setError(err.message);
-      }
-    }
-  }
-  useEffect(() => {
-    if (!visitorToken) return undefined;
-    const controller = new AbortController();
-    let active = true;
-    let timer;
-    const refresh = async () => {
-      await load(visitorToken, controller.signal);
-      if (active) timer = window.setTimeout(refresh, 10000);
-    };
-    refresh();
-    return () => {
-      active = false;
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [visitorToken, onVisitorSessionInvalid]);
-  useEffect(() => {
-    messagesRef.current?.scrollTo({
-      top: messagesRef.current.scrollHeight,
-      behavior: "smooth",
-    });
-  }, [messages]);
-  async function send(event) {
-    event.preventDefault();
-    if (!text.trim() || sending) return;
-    let sessionToken = visitorToken;
-    setSending(true);
-    setError("");
-    try {
-      sessionToken = sessionToken || (await startVisit());
-      if (!sessionToken) return;
-      await api("/messages/visitante", {
-        token: sessionToken,
-        method: "POST",
-        body: { mensagem: text.trim() },
-      });
-      setText("");
-      await load(sessionToken);
-    } catch (err) {
-      if (err.status === 401) onVisitorSessionInvalid?.(sessionToken);
-      else setError(err.message);
-    } finally {
-      setSending(false);
-    }
-  }
-  return (
-    <section className="panel visitor-chat">
-      <h2>Conversa com o museu</h2>
-      <p>
-        A equipa do museu está disponível para ajudar durante a visita. A
-        conversa fica associada à sessão atual.
-      </p>
-      {!visitorToken && (
-        <button className="secondary" type="button" onClick={startVisit}>
-          Iniciar visita para consultar o histórico
-        </button>
-      )}
-      {error && <div className="error-box">{error}</div>}
-      <div
-        className="visitor-messages"
-        ref={messagesRef}
-        role="log"
-        aria-live="polite"
-        aria-label="Histórico da conversa"
-      >
-        {messages.map((message) => (
-          <p
-            className={`chat-message ${message.remetente === "museu" ? "from-museum" : ""}`}
-            key={message._id}
-          >
-            <span>{message.mensagem}</span>
-            <time dateTime={message.createdAt}>
-              {message.remetente === "museu" ? "Museu" : "Você"} ·{" "}
-              {message.createdAt
-                ? new Date(message.createdAt).toLocaleString("pt-PT", {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  })
-                : ""}
-            </time>
-          </p>
-        ))}
-        {!messages.length && (
-          <p className="muted">As mensagens da sua visita aparecem aqui.</p>
-        )}
-      </div>
-      <form onSubmit={send}>
-        <input
-          required
-          maxLength={2000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Escreva uma mensagem"
-          aria-label="Escreva uma mensagem para a equipa do museu"
-        />
-        <button className="primary" disabled={sending || !text.trim()}>
-          {sending ? "A enviar…" : "Enviar"}
-        </button>
-      </form>
-    </section>
-  );
-}
-
 export { GuidePage, PointDetail, QRPointPage };
+
+

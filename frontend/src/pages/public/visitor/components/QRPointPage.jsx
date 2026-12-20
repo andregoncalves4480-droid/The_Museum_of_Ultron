@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../../../services/api";
 import Eyebrow from "../../../../components/common/Eyebrow";
 import { PointDetail } from "./GuideContent";
-import './QRPointPage.css'
+import "./QRPointPage.css";
 
 export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
   const [point, setPoint] = useState(null);

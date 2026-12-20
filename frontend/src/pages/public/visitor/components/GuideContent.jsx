@@ -3,7 +3,7 @@ import {
   fallbackImageOnError,
   validHttpUrl,
 } from "../../../../components/common/imageUrl";
-import './GuideContent.css'
+import "./GuideContent.css";
 
 export function PointCard({ point, onVisit, onOpen }) {
   return (
@@ -42,7 +42,9 @@ export function PointDetail({ point, layout, onBack, onVisit }) {
   const hasImage = Boolean(point.imagem);
   const imageSource = imageUrl(point.imagem);
   return (
-    <article className={`point-detail guide-point-detail ${layout?.modelo || "imagem-destaque"}`}>
+    <article
+      className={`point-detail guide-point-detail ${layout?.modelo || "imagem-destaque"}`}
+    >
       <button className="back-link" onClick={onBack}>
         ← Voltar aos pontos
       </button>

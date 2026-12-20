@@ -6,6 +6,9 @@ import QRReader from "../../../components/common/QRReader/QRReader";
 import { PointCard, PointDetail } from './components/GuideContent'
 import { QRPointPage } from './components/QRPointPage'
 import { MuseumSection } from './components/MuseumSection'
+import { RoomsSection } from './components/RoomsSection'
+import { ExploreSection } from './components/ExploreSection'
+import { RoutesSection } from './components/RoutesSection'
 import "./GuidePage.css";
 
 function GuidePage({
@@ -233,6 +236,9 @@ function GuidePage({
           <MuseumSection museum={museum} rooms={rooms} points={points} visitorToken={visitorToken} startVisit={startVisit} onOpenTab={setTab} />
         )}
         {tab === "Salas" && (
+          <RoomsSection rooms={rooms} loading={loading} onOpenRoom={(id) => setTab(`room:${id}`)} />
+        )}
+        {false && tab === "Salas" && (
           <div className="card-list">
             {rooms.map((room) => (
               <article className="content-card" key={room._id}>
@@ -284,6 +290,9 @@ function GuidePage({
           </section>
         )}
         {tab === "Explorar" && (
+          <ExploreSection points={visiblePoints} searchTerm={searchTerm} setSearchTerm={setSearchTerm} loading={loading} onVisit={markVisited} onOpen={(id) => setTab(`point:${id}`)} />
+        )}
+        {false && tab === "Explorar" && (
           <>
             <div className="section-title">
               <h2>Pontos de interesse</h2>
@@ -307,6 +316,9 @@ function GuidePage({
           </>
         )}
         {tab === "Percursos" && (
+          <RoutesSection routes={routes} loading={loading} visitorToken={visitorToken} startVisit={startVisit} onStart={(id) => setTab(`route:${id}`)} />
+        )}
+        {false && tab === "Percursos" && (
           <div className="card-list">
             {routes.map((route) => (
               <article className="content-card" key={route._id}>

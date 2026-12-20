@@ -1,2 +1,7 @@
-.museum-section .guide-hero { min-height: 320px; }
-.museum-section .guide-row { width: 100%; }
+.museum-section .guide-hero {
+    min-height: 320px;
+}
+
+.museum-section .guide-row {
+    width: 100%;
+}

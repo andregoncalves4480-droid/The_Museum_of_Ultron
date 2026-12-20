@@ -218,7 +218,7 @@ function MuseumApp() {
           lastConversationDates = new Map(conversations.map((conversation) => [String(conversation._id), conversation.dataUltimaMensagem]))
           lastOrderStates = new Map(orders.map((order) => [String(order._id), order.estado]))
         }
-        if (visitorToken && visitorSessionChecked) {
+        if (!token && screen.startsWith('guide') && visitorToken && visitorSessionChecked) {
           checkingVisitorSession = true
           const [messageData, orderData] = await Promise.all([
             api('/messages/visitante?pagina=1&limite=50', { token: visitorToken }),
@@ -261,7 +261,7 @@ function MuseumApp() {
       active = false
       window.clearInterval(timer)
     }
-  }, [token, visitorToken, visitorSessionChecked, user?.role, invalidateVisitorSession])
+  }, [token, visitorToken, visitorSessionChecked, user?.role, screen, invalidateVisitorSession])
 
   function navigate(next) {
     if (next === screen) return

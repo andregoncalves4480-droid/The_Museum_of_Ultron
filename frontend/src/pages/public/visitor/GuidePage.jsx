@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../services/api";
 import Eyebrow from "../../../components/common/Eyebrow";
-import { imageUrl, fallbackImageOnError } from "../../../components/common/imageUrl";
+import {
+  imageUrl,
+  fallbackImageOnError,
+} from "../../../components/common/imageUrl";
 import QRReader from "../../../components/common/QRReader/QRReader";
-import { PointCard, PointDetail } from './components/GuideContent'
-import { QRPointPage } from './components/QRPointPage'
-import { MuseumSection } from './components/MuseumSection'
-import { RoomsSection } from './components/RoomsSection'
-import { ExploreSection } from './components/ExploreSection'
-import { RoutesSection } from './components/RoutesSection'
-import { VisitSection } from './components/VisitSection'
-import { QRSection } from './components/QRSection'
-import { OrdersSection } from './components/OrdersSection'
-import { ChallengesSection } from './components/ChallengesSection'
-import { SupportSection } from './components/SupportSection'
-import { StoreSection } from './components/StoreSection'
+import { PointCard, PointDetail } from "./components/GuideContent";
+import { QRPointPage } from "./components/QRPointPage";
+import { MuseumSection } from "./components/MuseumSection";
+import { RoomsSection } from "./components/RoomsSection";
+import { ExploreSection } from "./components/ExploreSection";
+import { RoutesSection } from "./components/RoutesSection";
+import { VisitSection } from "./components/VisitSection";
+import { QRSection } from "./components/QRSection";
+import { OrdersSection } from "./components/OrdersSection";
+import { ChallengesSection } from "./components/ChallengesSection";
+import { SupportSection } from "./components/SupportSection";
+import { StoreSection } from "./components/StoreSection";
+import { SatisfactionSection } from "./components/SatisfactionSection";
 import "./GuidePage.css";
 
 function GuidePage({
@@ -220,10 +224,12 @@ function GuidePage({
           </h1>
         )}
         {error && <div className="error-box">{error}</div>}
-        {loading && <p className="muted" role="status">A carregar conteúdos…</p>}
-        {tab === "Ler QR" && (
-          <QRSection onRead={openScannedQR} />
+        {loading && (
+          <p className="muted" role="status">
+            A carregar conteúdos…
+          </p>
         )}
+        {tab === "Ler QR" && <QRSection onRead={openScannedQR} />}
         {false && tab === "Ler QR" && (
           <section className="panel qr-visit-panel">
             <h2>Abrir um ponto de interesse</h2>
@@ -242,10 +248,21 @@ function GuidePage({
           />
         )}
         {tab === "Museu" && (
-          <MuseumSection museum={museum} rooms={rooms} points={points} visitorToken={visitorToken} startVisit={startVisit} onOpenTab={setTab} />
+          <MuseumSection
+            museum={museum}
+            rooms={rooms}
+            points={points}
+            visitorToken={visitorToken}
+            startVisit={startVisit}
+            onOpenTab={setTab}
+          />
         )}
         {tab === "Salas" && (
-          <RoomsSection rooms={rooms} loading={loading} onOpenRoom={(id) => setTab(`room:${id}`)} />
+          <RoomsSection
+            rooms={rooms}
+            loading={loading}
+            onOpenRoom={(id) => setTab(`room:${id}`)}
+          />
         )}
         {false && tab === "Salas" && (
           <div className="card-list">
@@ -270,36 +287,56 @@ function GuidePage({
                 </button>
               </article>
             ))}
-            {!loading && !rooms.length && <p className="muted">Ainda não há salas publicadas.</p>}
+            {!loading && !rooms.length && (
+              <p className="muted">Ainda não há salas publicadas.</p>
+            )}
           </div>
         )}
         {tab.startsWith("room:") && (
           <section>
-            <button className="back-link" onClick={() => setTab("Salas")}>← Voltar às salas</button>
+            <button className="back-link" onClick={() => setTab("Salas")}>
+              ← Voltar às salas
+            </button>
             <h2>{rooms.find((room) => room._id === tab.slice(5))?.nome}</h2>
             <div className="section-title">
               <h3>Pontos desta sala</h3>
-              <input aria-label="Pesquisar pontos nesta sala" placeholder="Pesquisar pontos" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <input
+                aria-label="Pesquisar pontos nesta sala"
+                placeholder="Pesquisar pontos"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
             </div>
             <div className="card-list">
-            {visiblePoints
-              .filter(
+              {visiblePoints
+                .filter(
+                  (point) => (point.sala?._id || point.sala) === tab.slice(5),
+                )
+                .map((point) => (
+                  <PointCard
+                    key={point._id}
+                    point={point}
+                    onVisit={markVisited}
+                    onOpen={() => setTab(`point:${point._id}`)}
+                  />
+                ))}
+              {!visiblePoints.some(
                 (point) => (point.sala?._id || point.sala) === tab.slice(5),
-              )
-              .map((point) => (
-                <PointCard
-                  key={point._id}
-                  point={point}
-                  onVisit={markVisited}
-                  onOpen={() => setTab(`point:${point._id}`)}
-                />
-              ))}
-            {!visiblePoints.some((point) => (point.sala?._id || point.sala) === tab.slice(5)) && <p className="muted">Não há pontos publicados nesta sala.</p>}
+              ) && (
+                <p className="muted">Não há pontos publicados nesta sala.</p>
+              )}
             </div>
           </section>
         )}
         {tab === "Explorar" && (
-          <ExploreSection points={visiblePoints} searchTerm={searchTerm} setSearchTerm={setSearchTerm} loading={loading} onVisit={markVisited} onOpen={(id) => setTab(`point:${id}`)} />
+          <ExploreSection
+            points={visiblePoints}
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            loading={loading}
+            onVisit={markVisited}
+            onOpen={(id) => setTab(`point:${id}`)}
+          />
         )}
         {false && tab === "Explorar" && (
           <>
@@ -320,12 +357,22 @@ function GuidePage({
                   onOpen={() => setTab(`point:${point._id}`)}
                 />
               ))}
-              {!loading && !visiblePoints.length && <p className="muted">Não foram encontrados pontos publicados.</p>}
+              {!loading && !visiblePoints.length && (
+                <p className="muted">
+                  Não foram encontrados pontos publicados.
+                </p>
+              )}
             </div>
           </>
         )}
         {tab === "Percursos" && (
-          <RoutesSection routes={routes} loading={loading} visitorToken={visitorToken} startVisit={startVisit} onStart={(id) => setTab(`route:${id}`)} />
+          <RoutesSection
+            routes={routes}
+            loading={loading}
+            visitorToken={visitorToken}
+            startVisit={startVisit}
+            onStart={(id) => setTab(`route:${id}`)}
+          />
         )}
         {false && tab === "Percursos" && (
           <div className="card-list">
@@ -334,8 +381,8 @@ function GuidePage({
                 <h3>{route.nome}</h3>
                 <p>{route.descricao}</p>
                 <small>
-                  {route.duracaoEstimada} minutos · {route.pontosInteresse?.length || 0}{" "}
-                  pontos
+                  {route.duracaoEstimada} minutos ·{" "}
+                  {route.pontosInteresse?.length || 0} pontos
                 </small>
                 <button
                   className="primary"
@@ -350,7 +397,9 @@ function GuidePage({
                 </button>
               </article>
             ))}
-            {!loading && !routes.length && <p className="muted">Ainda não há percursos publicados.</p>}
+            {!loading && !routes.length && (
+              <p className="muted">Ainda não há percursos publicados.</p>
+            )}
           </div>
         )}
         {tab.startsWith("route:") && (
@@ -366,7 +415,12 @@ function GuidePage({
           </div>
         )}
         {tab === "Visita" && (
-          <VisitSection visitorToken={visitorToken} progress={progress} onStart={startVisit} onRate={() => setTab('Satisfação')} />
+          <VisitSection
+            visitorToken={visitorToken}
+            progress={progress}
+            onStart={startVisit}
+            onRate={() => setTab("Satisfação")}
+          />
         )}
         {false && tab === "Visita" && (
           <section className="panel">
@@ -378,14 +432,22 @@ function GuidePage({
                   {progress?.progresso?.desafiosRespondidos || 0} desafios
                   respondidos · {progress?.progresso?.pontosObtidos || 0} pontos
                 </p>
-                <button className="primary" onClick={() => setTab("Satisfação")}>
+                <button
+                  className="primary"
+                  onClick={() => setTab("Satisfação")}
+                >
                   Avaliar visita
                 </button>
               </>
             ) : (
               <>
-                <p>Inicie uma visita para guardar o seu progresso neste dispositivo.</p>
-                <button className="primary" onClick={startVisit}>Iniciar visita</button>
+                <p>
+                  Inicie uma visita para guardar o seu progresso neste
+                  dispositivo.
+                </p>
+                <button className="primary" onClick={startVisit}>
+                  Iniciar visita
+                </button>
               </>
             )}
           </section>
@@ -399,17 +461,28 @@ function GuidePage({
           />
         )}
         {tab === "Apoio" && (
-          <SupportSection visitorToken={visitorToken} onVisitorSessionInvalid={onVisitorSessionInvalid} startVisit={startVisit} />
+          <SupportSection
+            visitorToken={visitorToken}
+            onVisitorSessionInvalid={onVisitorSessionInvalid}
+            startVisit={startVisit}
+          />
         )}
         {tab === "Satisfação" && (
-          <SatisfactionForm
+          <SatisfactionSection
             visitorToken={visitorToken}
             notify={notify}
             startVisit={startVisit}
           />
         )}
         {tab === "Loja" && (
-          <StoreSection products={products} cart={cart} setCart={setCart} visitorToken={visitorToken} startVisit={startVisit} onCheckout={() => setCheckout(true)} />
+          <StoreSection
+            products={products}
+            cart={cart}
+            setCart={setCart}
+            visitorToken={visitorToken}
+            startVisit={startVisit}
+            onCheckout={() => setCheckout(true)}
+          />
         )}
         {false && tab === "Loja" && (
           <>
@@ -542,7 +615,11 @@ function GuidePage({
           "Apoio",
         ].map((item) => (
           <button
-            className={tab === item || (item === "Salas" && tab.startsWith("room:")) ? "active" : ""}
+            className={
+              tab === item || (item === "Salas" && tab.startsWith("room:"))
+                ? "active"
+                : ""
+            }
             key={item}
             onClick={() => setTab(item)}
           >
@@ -553,7 +630,6 @@ function GuidePage({
     </section>
   );
 }
-
 
 function SatisfactionForm({ visitorToken, startVisit, notify }) {
   const [form, setForm] = useState({
@@ -723,7 +799,10 @@ function VisitorChat({ visitorToken, onVisitorSessionInvalid, startVisit }) {
   async function load(sessionToken = visitorToken, signal) {
     if (!sessionToken) return;
     try {
-      const data = await api("/messages/visitante?pagina=1&limite=100&ordem=desc", { token: sessionToken, signal });
+      const data = await api(
+        "/messages/visitante?pagina=1&limite=100&ordem=desc",
+        { token: sessionToken, signal },
+      );
       setMessages((data.mensagens || []).reverse());
       setError("");
     } catch (err) {
@@ -750,7 +829,10 @@ function VisitorChat({ visitorToken, onVisitorSessionInvalid, startVisit }) {
     };
   }, [visitorToken, onVisitorSessionInvalid]);
   useEffect(() => {
-    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: "smooth" });
+    messagesRef.current?.scrollTo({
+      top: messagesRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages]);
   async function send(event) {
     event.preventDefault();
@@ -778,17 +860,38 @@ function VisitorChat({ visitorToken, onVisitorSessionInvalid, startVisit }) {
   return (
     <section className="panel visitor-chat">
       <h2>Conversa com o museu</h2>
-      <p>A equipa do museu está disponível para ajudar durante a visita. A conversa fica associada à sessão atual.</p>
-      {!visitorToken && <button className="secondary" type="button" onClick={startVisit}>Iniciar visita para consultar o histórico</button>}
+      <p>
+        A equipa do museu está disponível para ajudar durante a visita. A
+        conversa fica associada à sessão atual.
+      </p>
+      {!visitorToken && (
+        <button className="secondary" type="button" onClick={startVisit}>
+          Iniciar visita para consultar o histórico
+        </button>
+      )}
       {error && <div className="error-box">{error}</div>}
-      <div className="visitor-messages" ref={messagesRef} role="log" aria-live="polite" aria-label="Histórico da conversa">
+      <div
+        className="visitor-messages"
+        ref={messagesRef}
+        role="log"
+        aria-live="polite"
+        aria-label="Histórico da conversa"
+      >
         {messages.map((message) => (
           <p
             className={`chat-message ${message.remetente === "museu" ? "from-museum" : ""}`}
             key={message._id}
           >
             <span>{message.mensagem}</span>
-            <time dateTime={message.createdAt}>{message.remetente === "museu" ? "Museu" : "Você"} · {message.createdAt ? new Date(message.createdAt).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) : ""}</time>
+            <time dateTime={message.createdAt}>
+              {message.remetente === "museu" ? "Museu" : "Você"} ·{" "}
+              {message.createdAt
+                ? new Date(message.createdAt).toLocaleString("pt-PT", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })
+                : ""}
+            </time>
           </p>
         ))}
         {!messages.length && (
@@ -804,7 +907,9 @@ function VisitorChat({ visitorToken, onVisitorSessionInvalid, startVisit }) {
           placeholder="Escreva uma mensagem"
           aria-label="Escreva uma mensagem para a equipa do museu"
         />
-        <button className="primary" disabled={sending || !text.trim()}>{sending ? "A enviar…" : "Enviar"}</button>
+        <button className="primary" disabled={sending || !text.trim()}>
+          {sending ? "A enviar…" : "Enviar"}
+        </button>
       </form>
     </section>
   );

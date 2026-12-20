@@ -50,7 +50,12 @@ const userSchema = new mongoose.Schema({
         type: String,
         default: null,
         trim: true
-    }
+    },
+    passwordResetTokenHash: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
+    pendingEmail: { type: String, lowercase: true, trim: true },
+    emailChangeTokenHash: { type: String, select: false },
+    emailChangeExpires: { type: Date, select: false }
 }, {
     timestamps: true
 });

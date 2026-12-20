@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { api } from "../../../services/api";
-import Eyebrow from "../../../components/common/Eyebrow";
+import { api } from "../../../../services/api";
+import Eyebrow from "../../../../components/common/Eyebrow";
 import "./LoginPage.css";
 
-function LoginPage({ onLogin, onRegister, onVisitor, onQR }) {
+function LoginPage({ onLogin, onRegister, onVisitor, onQR, onForgotPassword }) {
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,6 +62,7 @@ function LoginPage({ onLogin, onRegister, onVisitor, onQR }) {
           Entrar com QR de sessão
         </button>
         <p className="auth-links">
+          <button onClick={onForgotPassword}>Esqueci-me da password</button><br />
           Ainda não tem conta?{" "}
           <button onClick={onRegister}>Registar colaborador ↗</button>
         </p>

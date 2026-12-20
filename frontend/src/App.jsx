@@ -3,9 +3,9 @@ import { api } from './services/api'
 import { navigation, navigationGroups, resources } from './config/resources'
 import { ThemeProvider } from './context/ThemeContext'
 import { ThemeContext } from './context/theme'
-import { GuidePage, QRPointPage } from './pages/visitor/GuidePage'
-import { LoginPage, RegisterPage, QRLoginPage } from './pages/auth'
-import { ProfilePage } from './pages/staff'
+import { GuidePage, QRPointPage } from './pages/public/visitor/GuidePage'
+import { LoginPage, RegisterPage, QRLoginPage, ForgotPasswordPage, PasswordRecoveryPage } from './pages/public/auth'
+import { ProfilePage } from './pages/user'
 import { DashboardPage, SatisfactionPage, MuseumPage, AccountsPage, MessagesPage } from './pages/admin'
 import { resourcePages } from './pages/staff/resourcePages'
 import './styles/AppShell.css'
@@ -13,6 +13,12 @@ import './styles/Common.css'
 import './styles/Responsive.css'
 import Eyebrow from './components/common/Eyebrow'
 import { UltronSaving } from './components/common/UltronSaving'
+
+function EmailConfirmation({ token, onDone }) {
+  const [state, setState] = useState('A confirmar o novo email…')
+  useEffect(() => { api('/users/confirm-email', { method: 'POST', body: { token } }).then((data) => setState(data.mensagem)).catch((error) => setState(error.message)) }, [token])
+  return <section className="page"><Eyebrow>SEGURANÇA</Eyebrow><h1>{state}</h1><button className="primary" onClick={onDone}>Continuar</button></section>
+}
 
 function App() {
   return <ThemeProvider><MuseumApp /></ThemeProvider>
@@ -366,7 +372,10 @@ function MuseumApp() {
           </div>
         </header>
         {notice && <div className="toast" role="status"><span>{notice}</span>{noticeTarget && <button onClick={() => { noticeTarget(); setNotice(''); setNoticeTarget(null) }}>Abrir</button>}<button onClick={() => { setNotice(''); setNoticeTarget(null) }} aria-label="Fechar">×</button></div>}
-        {screen === 'login' && <LoginPage onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} onRegister={() => navigate('register')} onVisitor={() => navigate('guide')} onQR={() => navigate('qr')} />}
+        {screen === 'login' && <LoginPage onLogin={(data) => { setToken(data.token); setUser(data.utilizador); localStorage.setItem('museu-token', data.token); localStorage.setItem('museu-user', JSON.stringify(data.utilizador)); navigate('dashboard') }} onRegister={() => navigate('register')} onVisitor={() => navigate('guide')} onQR={() => navigate('qr')} onForgotPassword={() => navigate('forgot-password')} />}
+        {screen === 'forgot-password' && <ForgotPasswordPage onBack={() => navigate('login')} />}
+        {screen.startsWith('reset-password?') && <PasswordRecoveryPage token={new URLSearchParams(screen.split('?')[1] || '').get('token')} onDone={() => navigate('login')} />}
+        {screen.startsWith('confirm-email?') && <EmailConfirmation token={new URLSearchParams(screen.split('?')[1] || '').get('token')} onDone={() => navigate('profile')} />}
         {screen === 'register' && <RegisterPage onBack={() => navigate('login')} onDone={(message) => { notify(message); navigate('login') }} />}
         {isGuideScreen && <GuidePage key={screen} visitorToken={visitorToken} onVisitorSessionInvalid={invalidateVisitorSession} startVisit={startVisit} cart={cart} setCart={setCart} notify={notify} onClose={() => navigate(guideReturnScreen.current)} initialTab={screen === 'guide-chat' ? 'Apoio' : screen === 'guide-orders' ? 'Encomendas' : screen === 'guide-room' ? 'Salas' : screen === 'guide-qr' ? 'Ler QR' : 'Museu'} />}
         {screen === 'profile' && isStaff && <ProfilePage token={token} user={user} notify={notify} onLogout={signOut} loggingOut={loggingOut} />}

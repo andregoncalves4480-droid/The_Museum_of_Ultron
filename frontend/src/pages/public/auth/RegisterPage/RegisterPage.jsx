@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { api } from "../../../services/api";
-import Eyebrow from "../../../components/common/Eyebrow";
+import { api } from "../../../../services/api";
+import Eyebrow from "../../../../components/common/Eyebrow";
 import "./RegisterPage.css";
 
 function RegisterPage({ onBack, onDone }) {

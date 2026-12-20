@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "react-qr-code";
-import { api } from "../../../services/api";
-import Eyebrow from "../../../components/common/Eyebrow";
-import { downloadQR } from "../../../components/common/downloadQR";
-import QRReader from "../../../components/common/QRReader/QRReader";
+import { api } from "../../../../services/api";
+import Eyebrow from "../../../../components/common/Eyebrow";
+import { downloadQR } from "../../../../components/common/downloadQR";
+import QRReader from "../../../../components/common/QRReader/QRReader";
 import "./QRLoginPage.css";
 
 function QRLoginPage({ token, incomingToken, onLogin }) {

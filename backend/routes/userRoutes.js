@@ -8,10 +8,13 @@ const {
     alterarEmail,
     alterarPassword,
     alterarFotoPerfil,
-    removerFotoPerfil
+    removerFotoPerfil,
+    confirmarEmail
 } = require('../controllers/userController');
 
 const verificarToken = require('../middleware/authMiddleware');
+
+router.post('/confirm-email', (req, res, next) => confirmarEmail(req, res).catch(next));
 
 // Proteger todas as rotas
 router.use(verificarToken);

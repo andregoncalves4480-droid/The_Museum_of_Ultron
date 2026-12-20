@@ -5,6 +5,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const RevokedToken = require('../models/RevokedToken');
 const crypto = require('crypto');
+const mail = require('../utils/mail');
 // Registar utilizador
 const register = async (req, res) => {
     try {
@@ -209,4 +210,31 @@ const logout = async (req, res) => {
         });
     }
 };
-module.exports = { register, login, logout};
+
+const sendPasswordReset = async (req, res) => {
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ mensagem: 'Indica um email válido.' });
+    const user = await User.findOne({ email });
+    if (user) {
+        const raw = crypto.randomBytes(32).toString('hex');
+        user.passwordResetTokenHash = crypto.createHash('sha256').update(raw).digest('hex');
+        user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000);
+        await user.save();
+        const link = `${process.env.FRONTEND_URL || 'http://localhost:5173'}#reset-password?token=${raw}`;
+        await mail.send(email, 'Reposição da palavra-passe', `Para escolher uma nova palavra-passe, abre: ${link}\nO link expira em 1 hora.`);
+    }
+    return res.json({ mensagem: 'Se existir uma conta para esse email, receberás um link de reposição.' });
+};
+
+const resetPassword = async (req, res) => {
+    const { token, password } = req.body;
+    if (typeof password !== 'string' || password.length < 8) return res.status(400).json({ mensagem: 'A palavra-passe deve ter pelo menos 8 caracteres.' });
+    const hash = crypto.createHash('sha256').update(String(token || '')).digest('hex');
+    const user = await User.findOne({ passwordResetTokenHash: hash, passwordResetExpires: { $gt: new Date() } });
+    if (!user) return res.status(400).json({ mensagem: 'O link é inválido ou expirou.' });
+    user.password = await bcrypt.hash(password, 10);
+    user.passwordResetTokenHash = undefined; user.passwordResetExpires = undefined;
+    await user.save();
+    return res.json({ mensagem: 'Palavra-passe atualizada. Já podes iniciar sessão.' });
+};
+module.exports = { register, login, logout, sendPasswordReset, resetPassword};

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../services/api";
-import Eyebrow from "../../components/common/Eyebrow";
+import { api } from "../../../services/api";
+import Eyebrow from "../../../components/common/Eyebrow";
 import {
   validHttpUrl,
   imageUrl,
   fallbackImageOnError,
-} from "../../components/common/imageUrl";
-import QRReader from "../../components/common/QRReader/QRReader";
+} from "../../../components/common/imageUrl";
+import QRReader from "../../../components/common/QRReader/QRReader";
 import "./GuidePage.css";
 
 function QRPointPage({ tokenValue, visitorToken, startVisit }) {

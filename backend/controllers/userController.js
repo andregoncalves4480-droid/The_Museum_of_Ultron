@@ -5,6 +5,8 @@ const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
 const deleteImageAsset = require('../utils/deleteImageAsset');
+const crypto = require('crypto');
+const mail = require('../utils/mail');
 // Consultar o próprio perfil
 const consultarPerfil = async (req, res) => {
     try {
@@ -110,13 +112,7 @@ const alterarEmail = async (req, res) => {
             });
         }
 
-        const utilizador = await User.findByIdAndUpdate(
-            req.utilizador.id,
-            { email: novoEmail },
-            { new: true, runValidators: true }
-        )
-            .select('-password')
-            .populate('role', 'nome descricao');
+        const utilizador = await User.findById(req.utilizador.id).populate('role', 'nome descricao');
 
         if (!utilizador) {
             return res.status(404).json({
@@ -124,10 +120,14 @@ const alterarEmail = async (req, res) => {
             });
         }
 
-        res.status(200).json({
-            mensagem: 'Email alterado com sucesso!',
-            utilizador
-        });
+        const raw = crypto.randomBytes(32).toString('hex');
+        utilizador.pendingEmail = novoEmail;
+        utilizador.emailChangeTokenHash = crypto.createHash('sha256').update(raw).digest('hex');
+        utilizador.emailChangeExpires = new Date(Date.now() + 60 * 60 * 1000);
+        await utilizador.save();
+        const link = `${process.env.FRONTEND_URL || 'http://localhost:5173'}#confirm-email?token=${raw}`;
+        await mail.send(utilizador.email, 'Confirmação da alteração de email', `Foi pedida a alteração do email da tua conta para ${novoEmail}. Confirma aqui: ${link}\nO link expira em 1 hora.`);
+        res.status(202).json({ mensagem: 'Enviámos um link de confirmação para o teu email atual.' });
 
     } catch (error) {
         console.error('Erro ao alterar email:', error);
@@ -142,6 +142,18 @@ const alterarEmail = async (req, res) => {
             mensagem: 'Erro ao alterar email.'
         });
     }
+};
+
+const confirmarEmail = async (req, res) => {
+    const hash = crypto.createHash('sha256').update(String(req.body.token || req.query.token || '')).digest('hex');
+    const utilizador = await User.findOne({ emailChangeTokenHash: hash, emailChangeExpires: { $gt: new Date() } }).select('+emailChangeTokenHash +emailChangeExpires');
+    if (!utilizador) return res.status(400).json({ mensagem: 'O link é inválido ou expirou.' });
+    const emailExiste = await User.findOne({ email: utilizador.pendingEmail, _id: { $ne: utilizador._id } });
+    if (emailExiste) return res.status(409).json({ mensagem: 'Este email já está associado a outra conta.' });
+    utilizador.email = utilizador.pendingEmail;
+    utilizador.pendingEmail = undefined; utilizador.emailChangeTokenHash = undefined; utilizador.emailChangeExpires = undefined;
+    await utilizador.save();
+    res.json({ mensagem: 'Email alterado com sucesso.' });
 };
 
 // Alterar palavra-passe do próprio utilizador
@@ -324,5 +336,6 @@ module.exports = {
     alterarEmail,
     alterarPassword,
     alterarFotoPerfil,
-    removerFotoPerfil
+    removerFotoPerfil,
+    confirmarEmail
 };

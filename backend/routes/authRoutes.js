@@ -2,7 +2,7 @@
 const express = require('express');
 const router = express.Router();
 
-const { register, login, logout} = require('../controllers/authController');
+const { register, login, logout, sendPasswordReset, resetPassword} = require('../controllers/authController');
 const verificarToken = require('../middleware/authMiddleware');
 const verificarTipo = require('../middleware/roleMiddleware');
 const { gerarQRLogin, validarQRLogin } = require('../controllers/qrLoginController');
@@ -11,6 +11,8 @@ router.post('/register', register);
 
 // Iniciar sessão
 router.post('/login', login);
+router.post('/forgot-password', (req, res, next) => sendPasswordReset(req, res).catch(next));
+router.post('/reset-password', (req, res, next) => resetPassword(req, res).catch(next));
 
 // Terminar sessão
 router.post('/logout', verificarToken, logout);

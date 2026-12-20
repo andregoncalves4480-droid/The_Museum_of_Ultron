@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: the-museum-of-ultron-api
+    name: museum-ultron-api
     runtime: node
     plan: free
     rootDir: backend
@@ -11,8 +11,18 @@ services:
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
-        generateValue: true
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 1d
       - key: FRONTEND_URL
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
         sync: false

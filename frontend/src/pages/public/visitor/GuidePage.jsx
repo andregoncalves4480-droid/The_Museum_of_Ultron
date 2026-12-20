@@ -9,6 +9,12 @@ import { MuseumSection } from './components/MuseumSection'
 import { RoomsSection } from './components/RoomsSection'
 import { ExploreSection } from './components/ExploreSection'
 import { RoutesSection } from './components/RoutesSection'
+import { VisitSection } from './components/VisitSection'
+import { QRSection } from './components/QRSection'
+import { OrdersSection } from './components/OrdersSection'
+import { ChallengesSection } from './components/ChallengesSection'
+import { SupportSection } from './components/SupportSection'
+import { StoreSection } from './components/StoreSection'
 import "./GuidePage.css";
 
 function GuidePage({
@@ -216,6 +222,9 @@ function GuidePage({
         {error && <div className="error-box">{error}</div>}
         {loading && <p className="muted" role="status">A carregar conteúdos…</p>}
         {tab === "Ler QR" && (
+          <QRSection onRead={openScannedQR} />
+        )}
+        {false && tab === "Ler QR" && (
           <section className="panel qr-visit-panel">
             <h2>Abrir um ponto de interesse</h2>
             <p>
@@ -357,6 +366,9 @@ function GuidePage({
           </div>
         )}
         {tab === "Visita" && (
+          <VisitSection visitorToken={visitorToken} progress={progress} onStart={startVisit} onRate={() => setTab('Satisfação')} />
+        )}
+        {false && tab === "Visita" && (
           <section className="panel">
             <h2>A minha visita</h2>
             {visitorToken ? (
@@ -379,7 +391,7 @@ function GuidePage({
           </section>
         )}
         {tab === "Desafios" && (
-          <ChallengeCards
+          <ChallengesSection
             challenges={challenges}
             visitorToken={visitorToken}
             startVisit={startVisit}
@@ -387,7 +399,7 @@ function GuidePage({
           />
         )}
         {tab === "Apoio" && (
-          <VisitorChat visitorToken={visitorToken} onVisitorSessionInvalid={onVisitorSessionInvalid} startVisit={startVisit} />
+          <SupportSection visitorToken={visitorToken} onVisitorSessionInvalid={onVisitorSessionInvalid} startVisit={startVisit} />
         )}
         {tab === "Satisfação" && (
           <SatisfactionForm
@@ -397,6 +409,9 @@ function GuidePage({
           />
         )}
         {tab === "Loja" && (
+          <StoreSection products={products} cart={cart} setCart={setCart} visitorToken={visitorToken} startVisit={startVisit} onCheckout={() => setCheckout(true)} />
+        )}
+        {false && tab === "Loja" && (
           <>
             <div className="card-list">
               {products.map((product) => (
@@ -476,7 +491,7 @@ function GuidePage({
             </section>
           </>
         )}
-        {tab === "Encomendas" && <VisitorOrders visitorToken={visitorToken} />}
+        {tab === "Encomendas" && <OrdersSection visitorToken={visitorToken} />}
         {checkout && (
           <div className="modal-backdrop">
             <form className="edit-modal" onSubmit={checkoutOrder}>

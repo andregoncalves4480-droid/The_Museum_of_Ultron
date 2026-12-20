@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import "./QRReader.css";
 
 function QRReader({ onRead }) {
   const [error, setError] = useState("");
+  const hasRead = useRef(false);
   async function readPhoto(event) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -34,7 +35,14 @@ function QRReader({ onRead }) {
         formats={["qr_code"]}
         scanDelay={300}
         onScan={(codes) => {
-          if (codes[0]?.rawValue) onRead(codes[0].rawValue);
+          if (codes[0]?.rawValue && !hasRead.current) {
+            hasRead.current = true;
+            Promise.resolve(onRead(codes[0].rawValue))
+              .catch(() => {})
+              .finally(() => {
+                hasRead.current = false;
+              });
+          }
         }}
         onError={() =>
           setError(

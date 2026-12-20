@@ -51,7 +51,17 @@ function QRLoginPage({ token, incomingToken, onLogin }) {
   async function handleRead(rawValue) {
     let code = rawValue;
     try {
-      code = new URL(rawValue).searchParams.get("token") || rawValue;
+      const url = new URL(rawValue);
+      const hash = url.hash.replace(/^#/, "");
+      const hashQuery = hash.includes("?")
+        ? hash.slice(hash.indexOf("?") + 1)
+        : hash.startsWith("token=")
+          ? hash
+          : "";
+      code =
+        url.searchParams.get("token") ||
+        new URLSearchParams(hashQuery).get("token") ||
+        rawValue;
     } catch {
       /* QR pode conter diretamente o token. */
     }

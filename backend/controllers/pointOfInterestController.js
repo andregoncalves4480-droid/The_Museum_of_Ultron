@@ -6,6 +6,8 @@ const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
 const deleteImageAsset = require('../utils/deleteImageAsset');
+const QRPointOfInterest = require('../models/QRPointOfInterest');
+const crypto = require('crypto');
 
 const linkHttpValido = (valor) => {
     if (!valor) return true;
@@ -121,7 +123,8 @@ const criarPonto = async (req, res, next) => {
             categoria,
             sala,
             documentos,
-            video
+            video,
+            gerarQR
         } = req.body;
 
         if (video !== undefined && !linkHttpValido(video)) {
@@ -183,9 +186,17 @@ const criarPonto = async (req, res, next) => {
             criadoPor: req.utilizador.id
         });
 
+        let qrToken = null;
+        // A geração é opcional e reservada a gestores e administradores.
+        if (gerarQR === true && ['administrador', 'gestor'].includes(req.utilizador.role)) {
+            qrToken = crypto.randomBytes(32).toString('hex');
+            const tokenHash = crypto.createHash('sha256').update(qrToken).digest('hex');
+            await QRPointOfInterest.create({ token: qrToken, tokenHash, ponto: novoPonto._id });
+        }
+
         return res.status(201).json({
             mensagem: 'Ponto de interesse criado com sucesso!',
-            ponto: novoPonto
+            ponto: { ...novoPonto.toObject(), qrToken }
         });
 
     } catch (error) {
@@ -321,6 +332,13 @@ const listarPontosPublicados = async (req, res, next) => {
             PointOfInterest.countDocuments(filtro)
         ]);
 
+        const qrCodes = await QRPointOfInterest.find({ ponto: { $in: pontos.map((ponto) => ponto._id) } }).select('ponto token');
+        const qrPorPonto = new Map(qrCodes.map((qr) => [String(qr.ponto), qr.token]));
+        const pontosComQR = pontos.map((ponto) => ({
+            ...ponto.toObject(),
+            qrToken: qrPorPonto.get(String(ponto._id)) || null
+        }));
+
         return res.status(200).json({
             quantidade: pontos.length,
             total,
@@ -334,7 +352,7 @@ const listarPontosPublicados = async (req, res, next) => {
                 ordenarPor: req.query.ordenarPor || 'data',
                 ordem: req.query.ordem || 'desc'
             },
-            pontos
+            pontos: pontosComQR
         });
 
     } catch (error) {

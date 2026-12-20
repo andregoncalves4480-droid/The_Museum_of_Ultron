@@ -46,29 +46,32 @@ function GuidePage({
   const [checkout, setCheckout] = useState(false);
   const [buyer, setBuyer] = useState({ nome: "", email: "" });
   useEffect(() => {
-    Promise.all([
-      api("/museum"),
-      api("/rooms/publicadas?pagina=1&limite=100"),
-      api("/points-of-interest/publicadas?pagina=1&limite=100"),
-      api("/products/publicados?pagina=1&limite=100"),
-      api("/percursos/publicados?pagina=1&limite=100"),
-      api("/challenges/publicados?pagina=1&limite=100"),
-    ])
-      .then(([m, r, p, productsData, routesData, challengeData]) => {
-        setMuseum(m.configuracao || m.museu || m);
-        setRooms(r.salas || []);
-        setPoints(p.pontos || []);
-        setProducts(productsData.produtos || []);
-        setRoutes(routesData.percursos || []);
-        setChallenges(challengeData.desafios || []);
-      })
-      .catch((err) =>
-        setError(`Não foi possível carregar o guia: ${err.message}`),
-      )
-      .finally(() => setLoading(false));
-  }, []);
+    let active = true;
+    const requests = {
+      Museu: () => [api("/museum"), api("/rooms/publicadas?pagina=1&limite=100"), api("/points-of-interest/publicadas?pagina=1&limite=100")],
+      Salas: () => [api("/rooms/publicadas?pagina=1&limite=100")],
+      Explorar: () => [api("/points-of-interest/publicadas?pagina=1&limite=100")],
+      Percursos: () => [api("/percursos/publicados?pagina=1&limite=100"), api("/points-of-interest/publicadas?pagina=1&limite=100")],
+      Loja: () => [api("/products/publicados?pagina=1&limite=100")],
+      Desafios: () => [api("/challenges/publicados?pagina=1&limite=100")],
+    };
+    const selected = tab.startsWith("room:") ? "Explorar" : tab.startsWith("route:") ? "Percursos" : tab;
+    const calls = requests[selected]?.() || [];
+    if (!calls.length) return undefined;
+    setLoading(true);
+    Promise.all(calls).then((results) => {
+      if (!active) return;
+      if (selected === "Museu") { setMuseum(results[0].configuracao || results[0].museu || results[0]); setRooms(results[1].salas || []); setPoints(results[2].pontos || []); }
+      if (selected === "Salas") setRooms(results[0].salas || []);
+      if (selected === "Explorar") setPoints(results[0].pontos || []);
+      if (selected === "Percursos") { setRoutes(results[0].percursos || []); setPoints(results[1].pontos || []); }
+      if (selected === "Loja") setProducts(results[0].produtos || []);
+      if (selected === "Desafios") setChallenges(results[0].desafios || []);
+    }).catch((err) => { if (active) setError(`Não foi possível carregar esta área: ${err.message}`); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [tab]);
   useEffect(() => {
-    if (!visitorToken) return undefined;
+    if (!visitorToken || !["Visita", "Satisfação"].includes(tab)) return undefined;
     let active = true;
     api("/visitor-progress", { token: visitorToken })
       .then((data) => {
@@ -93,7 +96,7 @@ function GuidePage({
     return () => {
       active = false;
     };
-  }, [visitorToken, onVisitorSessionInvalid]);
+  }, [visitorToken, tab, onVisitorSessionInvalid]);
   const activeRoute = tab.startsWith("route:")
     ? routes.find((route) => route._id === tab.slice(6))
     : null;

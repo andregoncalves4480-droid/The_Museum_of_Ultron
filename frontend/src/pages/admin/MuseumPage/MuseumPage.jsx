@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Eyebrow from "../../../components/common/Eyebrow";
+import { UltronSaving } from "../../../components/common/UltronSaving";
 import { readImageFile } from "../../../components/common/readImageFile";
 import {
   imageUrl,
@@ -11,10 +12,12 @@ import "./MuseumPage.css";
 function MuseumPage({ token, notify }) {
   const [museum, setMuseum] = useState({});
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     api("/museum", { token })
       .then((data) => setMuseum(data.configuracao || data))
-      .catch((err) => setError(err.message));
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, [token]);
   async function save(event) {
     event.preventDefault();
@@ -40,6 +43,7 @@ function MuseumPage({ token, notify }) {
   }
   return (
     <section className="page narrow museum-page">
+      <UltronSaving active={loading} message="A carregar a configuração…" />
       <Eyebrow>ADMINISTRAÇÃO</Eyebrow>
       <h1>Configuração do museu</h1>
       {error && (

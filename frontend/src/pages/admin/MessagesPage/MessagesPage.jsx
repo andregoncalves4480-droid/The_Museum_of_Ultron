@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Eyebrow from "../../../components/common/Eyebrow";
+import { UltronSaving } from "../../../components/common/UltronSaving";
 import { api } from "../../../services/api";
 import "./MessagesPage.css";
 
@@ -11,18 +12,17 @@ function MessagesPage({ token }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
-  const [loadingList, setLoadingList] = useState(false);
+  const [initialLoad, setInitialLoad] = useState(true);
   const messagesRef = useRef(null);
   const selectedRef = useRef(null);
   const loadConversations = useCallback(async () => {
-    setLoadingList(true);
     try {
       const data = await api("/messages/conversas?pagina=1&limite=100&ordem=desc", { token });
       setConversations(data.conversas || []);
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoadingList(false);
+      setInitialLoad(false);
     }
   }, [token]);
   const refreshConversation = useCallback(async (id, markRead = false) => {
@@ -81,12 +81,12 @@ function MessagesPage({ token }) {
   }
   return (
     <section className="page messages-page">
+      <UltronSaving active={initialLoad || loading} message={loading ? "A carregar conversa…" : "A carregar conversas…"} />
       <Eyebrow>APOIO</Eyebrow>
       <h1>Conversas com visitantes</h1>
       {error && <div className="error-box">{error}</div>}
       <div className="chat-layout">
         <aside className="conversation-list">
-          {loadingList && !conversations.length && <p className="muted">A carregar conversas…</p>}
           {conversations.map((conversation) => (
             <button
               key={conversation._id}
@@ -102,7 +102,6 @@ function MessagesPage({ token }) {
         <section className="chat-window">
           {selected && <div className="chat-window-heading">Conversa · sessão {String(selected).slice(-6)}</div>}
           {!selected && <p className="muted">Escolha uma conversa para começar.</p>}
-          {loading && <p className="muted">A carregar conversa…</p>}
           <div className="staff-messages" ref={messagesRef} role="log" aria-live="polite" aria-label="Histórico da conversa">
             {messages.map((message, index) => (
               <p className={`chat-message ${message.remetente === "museu" ? "from-museum" : ""}`} key={message._id || index}>

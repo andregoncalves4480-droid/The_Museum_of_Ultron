@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../../../services/api";
 import Eyebrow from "../../../../components/common/Eyebrow";
+import { UltronSaving } from "../../../../components/common/UltronSaving";
 import { PointDetail } from "./GuideContent";
 import "./QRPointPage.css";
 
@@ -8,6 +9,7 @@ export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
   const [point, setPoint] = useState(null);
   const [layout, setLayout] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
     api(`/points-of-interest/qr/${encodeURIComponent(tokenValue)}`)
@@ -16,6 +18,9 @@ export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
       })
       .catch((err) => {
         if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -49,6 +54,7 @@ export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
   }
   return (
     <section className="guide-page qr-point-page">
+      <UltronSaving active={loading} message="A abrir o ponto…" />
       <div className="guide-content">
         <Eyebrow>PONTO DE INTERESSE</Eyebrow>
         {error && <div className="error-box">{error}</div>}

@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../../services/api";
 import Eyebrow from "../../../components/common/Eyebrow";
-import {
-  imageUrl,
-  fallbackImageOnError,
-} from "../../../components/common/imageUrl";
-import QRReader from "../../../components/common/QRReader/QRReader";
+import { UltronSaving } from "../../../components/common/UltronSaving";
 import { PointCard, PointDetail } from "./components/GuideContent";
 import { QRPointPage } from "./components/QRPointPage";
 import { MuseumSection } from "./components/MuseumSection";
@@ -57,7 +53,11 @@ function GuidePage({
     };
     const selected = tab.startsWith("room:") ? "Explorar" : tab.startsWith("route:") ? "Percursos" : tab;
     const calls = requests[selected]?.() || [];
-    if (!calls.length) return undefined;
+    if (!calls.length) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the previous tab's loading state when no request is needed.
+      setLoading(false);
+      return undefined;
+    }
     setLoading(true);
     Promise.all(calls).then((results) => {
       if (!active) return;
@@ -199,6 +199,7 @@ function GuidePage({
   }
   return (
     <section className="guide-page">
+      <UltronSaving active={loading} message="A carregar o guia…" />
       <div className="guide-content">
         <div className="guide-heading">
           <Eyebrow>GUIA DO VISITANTE</Eyebrow>
@@ -227,11 +228,6 @@ function GuidePage({
           </h1>
         )}
         {error && <div className="error-box">{error}</div>}
-        {loading && (
-          <p className="muted" role="status">
-            A carregar conteúdos…
-          </p>
-        )}
         {tab === "Ler QR" && <QRSection onRead={openScannedQR} />}
         
         {activePoint && (

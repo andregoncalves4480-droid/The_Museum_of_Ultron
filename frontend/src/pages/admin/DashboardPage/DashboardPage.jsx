@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Eyebrow from "../../../components/common/Eyebrow";
+import { UltronSaving } from "../../../components/common/UltronSaving";
 import { api } from "../../../services/api";
 import "./DashboardPage.css";
 
@@ -7,6 +8,7 @@ function DashboardPage({ token }) {
   const [summary, setSummary] = useState(null);
   const [evolution, setEvolution] = useState([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState({
     dataInicio: "",
     dataFim: "",
@@ -17,6 +19,8 @@ function DashboardPage({ token }) {
   );
   const queryString = query.toString();
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reflect the start of a new dashboard request.
+    setLoading(true);
     Promise.all([
       api(`/dashboard/resumo${queryString ? `?${queryString}` : ""}`, {
         token,
@@ -31,7 +35,8 @@ function DashboardPage({ token }) {
         setEvolution(b.evolucao || []);
         setError("");
       })
-      .catch((err) => setError(err.message));
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, [token, queryString]);
   const stats = summary
     ? [
@@ -53,6 +58,7 @@ function DashboardPage({ token }) {
   const maximum = Math.max(1, ...evolution.map((item) => item.visitas));
   return (
     <section className="page dashboard-page">
+      <UltronSaving active={loading} message="A carregar o painel…" />
       <Eyebrow>VISÃO GERAL / ULTRON CORE</Eyebrow>
       <div className="page-heading">
         <div>

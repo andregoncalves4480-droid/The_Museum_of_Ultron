@@ -78,6 +78,79 @@
   margin: 22px 0 30px;
 }
 
+.guide-visit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: -12px 0 24px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.guide-visit-banner strong {
+  color: var(--ink);
+}
+
+.guide-visit-banner.active {
+  border-color: color-mix(in srgb, #31845c, var(--line) 55%);
+  background: color-mix(in srgb, #31845c, transparent 95%);
+}
+
+.guide-visit-banner.active strong {
+  color: #236541;
+}
+
+.guide-visit-banner button {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--red);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.route-detail-section {
+  min-width: 0;
+}
+
+.route-detail-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.route-detail-summary h2,
+.route-detail-summary p {
+  margin: 0;
+}
+
+.route-detail-summary p {
+  margin-top: 7px;
+  color: var(--muted);
+}
+
+.route-detail-summary strong {
+  flex: 0 0 auto;
+  padding: 8px 11px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.route-detail-hint {
+  margin-top: 12px;
+}
+
 .guide-content>p {
   max-width: 700px;
   color: var(--ink);
@@ -182,6 +255,14 @@
 
 .guide-links button:focus-visible {
   outline-offset: -2px;
+}
+
+@media (max-width: 560px) {
+  .guide-visit-banner,
+  .route-detail-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 .card-list {

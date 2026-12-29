@@ -7,6 +7,14 @@ import {
 } from "../../../components/common/imageUrl";
 import "./AccountsPage.css";
 
+const ACCOUNT_STATE_LABELS = {
+  confirmacao_pendente: "A aguardar confirmação",
+  pendente: "Pendente de aprovação",
+  ativo: "Ativa",
+  inativo: "Desativada",
+  rejeitado: "Rejeitada",
+};
+
 function AccountsPage({ token, notify, currentUserId }) {
   const [accounts, setAccounts] = useState([]);
   const [error, setError] = useState("");
@@ -38,8 +46,20 @@ function AccountsPage({ token, notify, currentUserId }) {
     }
   }, [token]);
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    api("/admin/users?pagina=1&limite=100", { token })
+      .then((data) => {
+        if (!active) return;
+        setAccounts(data.utilizadores || []);
+        setError("");
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   async function update(account, action, body) {
     if (pendingAccountRef.current) return;
@@ -58,13 +78,22 @@ function AccountsPage({ token, notify, currentUserId }) {
           return load();
         },
       );
-      if (refreshed)
-        if (action === "aprovar") notify("Conta aprovada.");
-        else if (action === "rejeitar") notify("Conta rejeitada.");
-        else
-          notify(
-            "A alteração foi guardada, mas não foi possível atualizar a lista. Recarregue a página.",
-          );
+      if (!refreshed) {
+        notify(
+          "A alteração foi guardada, mas não foi possível atualizar a lista. Recarregue a página.",
+        );
+        return;
+      }
+
+      const successMessages = {
+        aprovar: "Conta aprovada.",
+        rejeitar: "Conta rejeitada.",
+        rever: "Pedido enviado novamente para aprovação.",
+        role: "Perfil da conta atualizado.",
+        desativar: "Conta desativada.",
+        reativar: "Conta reativada.",
+      };
+      notify(successMessages[action] || "Conta atualizada com sucesso.");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -208,7 +237,7 @@ function AccountsPage({ token, notify, currentUserId }) {
                   <td>{account.role?.nome || "—"}</td>
                   <td>
                     <span className={`account-state state-${account.estado}`}>
-                      {account.estado}
+                      {ACCOUNT_STATE_LABELS[account.estado] || account.estado}
                     </span>
                   </td>
                   <td className="account-actions-cell">
@@ -229,7 +258,8 @@ function AccountsPage({ token, notify, currentUserId }) {
                             onClick={() => update(account, "rejeitar")}
                           />
                         </>
-                      ) : account.estado === "ativo" || account.estado === "inativo" ? (
+                      ) : account.estado === "ativo" ||
+                        account.estado === "inativo" ? (
                         <>
                           <select
                             aria-label={`Perfil de ${account.nome}`}
@@ -265,13 +295,17 @@ function AccountsPage({ token, notify, currentUserId }) {
                             />
                           )}
                         </>
-                      ) : (
+                      ) : account.estado === "rejeitado" ? (
                         <IconButton
                           icon="review"
                           label="Rever Conta"
                           disabled={pending}
                           onClick={() => update(account, "rever")}
                         />
+                      ) : (
+                        <span className="account-state-note">
+                          A aguardar confirmação do email
+                        </span>
                       )}
                     </div>
                   </td>

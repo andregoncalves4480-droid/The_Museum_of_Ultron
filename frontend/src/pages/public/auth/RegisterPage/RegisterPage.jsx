@@ -67,7 +67,11 @@ function RegisterPage({ onBack, onDone }) {
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
         </label>
-        <button className="primary">Pedir aprovação</button>
+        <button className="primary">Enviar email de confirmação</button>
+        <p className="muted">
+          O link de confirmação é válido durante 5 minutos. Depois de confirmares
+          o email, o pedido segue para aprovação.
+        </p>
       </form>
     </section>
   );

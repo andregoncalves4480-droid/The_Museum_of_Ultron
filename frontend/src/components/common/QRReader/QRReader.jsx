@@ -1,13 +1,22 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import "./QRReader.css";
 
 function QRReader({ onRead }) {
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState("");
   const hasRead = useRef(false);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+
   async function readPhoto(event) {
     const file = event.target.files?.[0];
     if (!file) return;
+    setPreview(URL.createObjectURL(file));
     if (!("BarcodeDetector" in window)) {
       setError(
         "A leitura de fotografias não é suportada neste navegador. Use a câmara ou tente Chrome/Android.",
@@ -59,6 +68,13 @@ function QRReader({ onRead }) {
           onChange={readPhoto}
         />
       </label>
+      {preview && (
+        <img
+          className="image-upload-preview"
+          src={preview}
+          alt="Pré-visualização da imagem escolhida para ler o QR Code"
+        />
+      )}
       {error && (
         <p className="error-box" role="alert">
           {error}

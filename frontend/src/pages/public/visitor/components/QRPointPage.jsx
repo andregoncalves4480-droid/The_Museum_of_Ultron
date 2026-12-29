@@ -8,13 +8,17 @@ import "./QRPointPage.css";
 export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
   const [point, setPoint] = useState(null);
   const [layout, setLayout] = useState(null);
+  const [visited, setVisited] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
     api(`/points-of-interest/qr/${encodeURIComponent(tokenValue)}`)
       .then((data) => {
-        if (active) setPoint(data.ponto);
+        if (active) {
+          setPoint(data.ponto);
+          setVisited(false);
+        }
       })
       .catch((err) => {
         if (active) setError(err.message);
@@ -26,6 +30,26 @@ export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
       active = false;
     };
   }, [tokenValue]);
+  useEffect(() => {
+    if (!visitorToken || !point?._id) return undefined;
+    let active = true;
+    api("/visitor-progress", { token: visitorToken })
+      .then((data) => {
+        if (active) {
+          setVisited(
+            (data.visitas || []).some(
+              (visita) => visita.pontoInteresse?._id === point._id,
+            ),
+          );
+        }
+      })
+      .catch((err) => {
+        if (active && err.status === 401) setVisited(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visitorToken, point?._id]);
   useEffect(() => {
     if (!point?._id) return undefined;
     let active = true;
@@ -48,8 +72,10 @@ export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
         token: sessionToken,
         method: "POST",
       });
+      setVisited(true);
     } catch (err) {
-      setError(err.message);
+      if (err.status === 409) setVisited(true);
+      else setError(err.message);
     }
   }
   return (
@@ -66,6 +92,8 @@ export function QRPointPage({ tokenValue, visitorToken, startVisit }) {
               window.location.hash = "guide";
             }}
             onVisit={markAsVisited}
+            visited={visited}
+            visitStarted={Boolean(visitorToken)}
           />
         )}
       </div>

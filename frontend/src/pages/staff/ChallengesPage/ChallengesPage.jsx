@@ -844,4 +844,3 @@ function PointSequenceField({ points, value, onChange }) {
     </div>
   );
 }
-

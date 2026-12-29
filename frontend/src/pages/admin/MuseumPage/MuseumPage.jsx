@@ -106,7 +106,7 @@ function MuseumPage({ token, notify }) {
         </label>
         {(museum.base64image || museum.imagem) && (
           <img
-            className="resource-thumbnail"
+            className="image-upload-preview"
             src={imageUrl(museum.base64image || museum.imagem)}
             alt="Pré-visualização da imagem do museu"
             onError={fallbackImageOnError}

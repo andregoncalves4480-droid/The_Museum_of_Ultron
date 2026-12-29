@@ -1,3 +1,104 @@
 .routes-section .content-card {
     min-width: 0;
 }
+
+.route-card {
+    align-content: start;
+}
+
+.route-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.route-card-heading h3,
+.route-card-heading p {
+    margin: 0;
+}
+
+.route-card-heading p {
+    margin-top: 7px;
+}
+
+.route-state {
+    flex: 0 0 auto;
+    padding: 6px 9px;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.route-state.active {
+    background: color-mix(in srgb, #31845c, transparent 88%);
+    color: #236541;
+}
+
+.route-progress-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.route-progress-label strong {
+    color: var(--ink);
+}
+
+.route-progress {
+    width: 100%;
+    height: 8px;
+    margin: 0;
+    accent-color: var(--red);
+}
+
+.route-points-list {
+    display: grid;
+    gap: 7px;
+    margin: 4px 0 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.route-points-list li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.route-points-list li.visited {
+    border-color: color-mix(in srgb, #31845c, var(--line) 55%);
+    background: color-mix(in srgb, #31845c, transparent 94%);
+}
+
+.route-point-mark {
+    color: var(--muted);
+    font-weight: 800;
+}
+
+.route-points-list li.visited .route-point-mark,
+.route-points-list li.visited small {
+    color: #236541;
+}
+
+.route-points-list small {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+@media (max-width: 560px) {
+    .route-card-heading {
+        display: grid;
+    }
+}

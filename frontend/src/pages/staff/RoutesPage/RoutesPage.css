@@ -78,7 +78,7 @@ input[type='file']::file-selector-button {
   font-size: 11px;
 }
 
-.pagination > div {
+.pagination>div {
   display: flex;
   gap: 8px;
 }
@@ -211,7 +211,7 @@ td.actions {
   font-size: 12px;
 }
 
-.point-sequence-field li > div {
+.point-sequence-field li>div {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -323,11 +323,11 @@ td.actions {
     flex: 0 0 auto;
   }
 
-  .pagination > div {
+  .pagination>div {
     width: 100%;
   }
 
-  .pagination > div > button {
+  .pagination>div>button {
     flex: 1;
   }
 
@@ -336,7 +336,9 @@ td.actions {
   }
 }
 
-.routes-page .point-sequence-field { min-width: 0; }
+.routes-page .point-sequence-field {
+  min-width: 0;
+}
 
 
 .toast button {
@@ -344,4 +346,3 @@ td.actions {
   background: transparent;
   font-size: 18px;
 }
-

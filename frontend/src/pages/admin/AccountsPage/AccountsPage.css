@@ -40,6 +40,11 @@
   font-size: 11px;
 }
 
+.account-state-note {
+  color: var(--muted);
+  font-size: 10px;
+}
+
 .account-icon-button {
   display: inline-grid;
   width: 36px;
@@ -96,13 +101,33 @@
   white-space: nowrap;
 }
 
-.state-ativo { color: #26734d; background: rgb(38 115 77 / 10%); }
-.state-inativo, .state-rejeitado { color: var(--red); background: color-mix(in srgb, var(--red), transparent 91%); }
-.state-pendente { color: #94640b; background: rgb(203 151 35 / 14%); }
-
-@media (prefers-reduced-motion: reduce) {
-  .account-icon-button { transition: none; }
-  .account-icon-button:hover:not(:disabled) { transform: none; }
+.state-ativo {
+  color: #26734d;
+  background: rgb(38 115 77 / 10%);
 }
 
+.state-inativo,
+.state-rejeitado {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red), transparent 91%);
+}
 
+.state-pendente {
+  color: #94640b;
+  background: rgb(203 151 35 / 14%);
+}
+
+.state-confirmacao_pendente {
+  color: #94640b;
+  background: rgb(203 151 35 / 14%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-icon-button {
+    transition: none;
+  }
+
+  .account-icon-button:hover:not(:disabled) {
+    transform: none;
+  }
+}

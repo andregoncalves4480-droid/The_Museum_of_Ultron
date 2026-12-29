@@ -686,6 +686,14 @@ export function RoomsPage({ resource, token, role, notify }) {
                       }}
                     />
                     <small>PNG, JPEG ou WebP · máximo 8 MB</small>
+                    {(form[key] || form.imagem) && (
+                      <img
+                        className="image-upload-preview"
+                        src={imageUrl(form[key] || form.imagem)}
+                        alt={`Pré-visualização: ${label}`}
+                        onError={fallbackImageOnError}
+                      />
+                    )}
                   </>
                 ) : type === "room" ? (
                   <select
@@ -844,4 +852,3 @@ function PointSequenceField({ points, value, onChange }) {
     </div>
   );
 }
-

@@ -31,14 +31,22 @@ const resources = {
   points: {
     title: 'Pontos de interesse', heading: 'O conhecimento, ponto a ponto.', description: 'Pesquise, organize e publique os conteúdos do guia.', action: 'Criar ponto', endpoint: '/points-of-interest', key: 'pontos', create: true,
     columns: [['imagem', 'Imagem'], ['titulo', 'Título'], ['sala.nome', 'Sala'], ['categoria', 'Categoria'], ['video', 'Vídeo'], ['estadoPublicacao', 'Estado']],
-    fields: [['titulo', 'Título'], ['descricao', 'Descrição', 'textarea'], ['categoria', 'Categoria'], ['sala', 'Sala', 'room'], ['video', 'Link de vídeo'], ['documentos', 'Links de documentos PDF (separados por vírgula)'], ['base64image', 'Imagem (JPEG ou PNG)', 'file']],
+    fields: [['titulo', 'Título'], ['descricao', 'Descrição', 'textarea'], ['categoria', 'Categoria'], ['sala', 'Sala', 'room'], ['video', 'Vídeo', 'video'], ['documentos', 'Ligações para documentos PDF (separadas por vírgula)'], ['documentosParaUpload', 'Anexar documentos PDF', 'pdf'], ['base64image', 'Imagem (JPEG ou PNG)', 'file']],
     payload: (form) => ({ ...form, documentos: Array.isArray(form.documentos) ? form.documentos : (form.documentos || '').split(',').map((url) => url.trim()).filter(Boolean) }),
   },
   layouts: {
-    title: 'Configurar layouts', heading: 'Uma visita com a sua própria forma.', description: 'Escolha o modelo e a ordem de apresentação dos conteúdos.', action: 'Criar layout', endpoint: '/layouts', key: 'layouts', create: true,
+    title: 'Configurar layouts', heading: 'Uma visita com a sua própria forma.', description: 'Escolha como os pontos aparecem no guia, sem escrever listas de secções.', action: 'Criar layout', endpoint: '/layouts', key: 'layouts', create: true,
     columns: [['pontoInteresse.titulo', 'Ponto'], ['modelo', 'Modelo'], ['estadoPublicacao', 'Estado']],
-    fields: [['pontoInteresse', 'Ponto de interesse', 'point'], ['modelo', 'Modelo (imagem-destaque ou imagem-texto)'], ['ordemSecoes', 'Ordem das secções (vírgula-separadas)'], ['secoesAtivas', 'Secções opcionais ativas (vírgula-separadas)']],
-    payload: (form) => ({ ...form, ordemSecoes: (form.ordemSecoes || 'descricao,galeria,video,documentos').split(',').map((item) => item.trim()).filter(Boolean), secoesAtivas: (form.secoesAtivas || '').split(',').map((item) => item.trim()).filter(Boolean) }),
+    fields: [['pontoInteresse', 'Ponto de interesse', 'point']],
+    payload: (form) => ({
+      ...form,
+      ordemSecoes: Array.isArray(form.ordemSecoes)
+        ? form.ordemSecoes
+        : (form.ordemSecoes || 'descricao,galeria,video,documentos').split(',').map((item) => item.trim()).filter(Boolean),
+      secoesAtivas: Array.isArray(form.secoesAtivas)
+        ? form.secoesAtivas
+        : (form.secoesAtivas || '').split(',').map((item) => item.trim()).filter(Boolean),
+    }),
   },
   routes: {
     title: 'Percursos', heading: 'Caminhos para descobrir o museu.', description: 'Crie percursos com uma sequência de pontos e duração estimada.', action: 'Criar percurso', endpoint: '/percursos', key: 'percursos', create: true,

@@ -26,8 +26,25 @@ export function SupportSection({
     }
   }
   useEffect(() => {
-    load();
-  }, [visitorToken]);
+    if (!visitorToken) return undefined;
+    let active = true;
+    api("/messages/visitante?pagina=1&limite=100&ordem=desc", {
+      token: visitorToken,
+    })
+      .then((data) => {
+        if (!active) return;
+        setMessages((data.mensagens || []).reverse());
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err.status === 401) onVisitorSessionInvalid?.(visitorToken);
+        else setError(err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visitorToken, onVisitorSessionInvalid]);
   async function send(e) {
     e.preventDefault();
     if (!text.trim() || sending) return;
@@ -82,7 +99,7 @@ export function SupportSection({
           onChange={(e) => setText(e.target.value)}
           placeholder="Escreva uma mensagem"
         />
-        <button className="primary" disabled={sending || !text.trim()}>
+        <button className="primary" style={{ marginTop: '10px' }} disabled={sending || !text.trim()}>
           Enviar
         </button>
       </form>

@@ -13,6 +13,15 @@ import {
 import { getValue, normalizeRows } from "../helpers";
 import "./OrdersPage.css";
 
+const ORDER_TRANSITIONS = {
+  pago: [
+    { estado: "em_preparacao", label: "Em preparação" },
+    { estado: "cancelado", label: "Cancelar encomenda" },
+  ],
+  em_preparacao: [{ estado: "pronto", label: "Pronta para levantamento" }],
+  pronto: [{ estado: "concluido", label: "Entregue" }],
+};
+
 export function OrdersPage({ resource, token, role, notify }) {
   const sessionToken = token || localStorage.getItem("museu-token");
   const [rows, setRows] = useState([]);
@@ -34,6 +43,7 @@ export function OrdersPage({ resource, token, role, notify }) {
   const [catalogPoints, setCatalogPoints] = useState([]);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [loading, setLoading] = useState(true);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
@@ -237,6 +247,11 @@ export function OrdersPage({ resource, token, role, notify }) {
     }
   }
   async function updateOrder(row, state) {
+    const orderId = String(row._id);
+    if (updatingOrderId === orderId) return;
+
+    setError("");
+    setUpdatingOrderId(orderId);
     try {
       await withMutationFeedback("A atualizar encomenda…", async () => {
         await api(`/orders/${row._id}/estado`, {
@@ -248,6 +263,8 @@ export function OrdersPage({ resource, token, role, notify }) {
       });
     } catch (err) {
       setError(err.message);
+    } finally {
+      setUpdatingOrderId(null);
     }
   }
   async function generatePointQR(row) {
@@ -529,18 +546,37 @@ export function OrdersPage({ resource, token, role, notify }) {
                 ))}
                 <td className="actions">
                   {isOrders ? (
-                    <select
-                      aria-label="Estado da encomenda"
-                      defaultValue=""
-                      onChange={(event) => updateOrder(row, event.target.value)}
-                    >
-                      <option value="" disabled>
-                        Alterar estado
-                      </option>
-                      <option value="em_preparacao">Em preparação</option>
-                      <option value="pronto">Pronta para levantamento</option>
-                      <option value="concluido">Entregue</option>
-                    </select>
+                    ORDER_TRANSITIONS[row.estado]?.length ? (
+                      <select
+                        aria-label={`Alterar estado da encomenda ${row._id}`}
+                        value=""
+                        disabled={updatingOrderId === String(row._id)}
+                        onChange={(event) =>
+                          updateOrder(row, event.target.value)
+                        }
+                      >
+                        <option value="" disabled>
+                          {updatingOrderId === String(row._id)
+                            ? "A atualizar…"
+                            : "Alterar estado"}
+                        </option>
+                        {ORDER_TRANSITIONS[row.estado].map((transition) => (
+                          <option
+                            key={transition.estado}
+                            value={transition.estado}
+                          >
+                            {transition.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="order-action-note">
+                        {row.estado === "concluido" ||
+                        row.estado === "cancelado"
+                          ? "Estado final"
+                          : "Sem transições disponíveis"}
+                      </span>
+                    )
                   ) : (
                     <>
                       <button
@@ -844,4 +880,3 @@ function PointSequenceField({ points, value, onChange }) {
     </div>
   );
 }
-

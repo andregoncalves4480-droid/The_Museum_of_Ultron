@@ -13,20 +13,28 @@ O tema claro/escuro é controlado por contexto e a preferência fica guardada
 neste dispositivo. Os visitantes não precisam de uma conta; o progresso,
 mensagens e encomendas usam o token anónimo de visita.
 
+As notificações usam polling REST a cada 15 segundos, em qualquer ecrã do
+backoffice e do guia com uma sessão de visita ativa. O primeiro pedido serve
+para sincronizar o estado atual; avisos aparecem quando uma mensagem, encomenda,
+resposta da equipa ou estado `pronto` surge depois dessa sincronização. Se o
+serviço estiver indisponível, a interface mostra um aviso e volta a tentar na
+consulta seguinte. O texto da conversa não é transmitido por Socket.IO.
+
 ## Verificação
 
 - `npm run lint`
 - `npm run build`
+- `npm test` (testes do detetor de notificações)
 
 ## Organização do código
 
-Cada página tem uma pasta própria com o seu JSX e CSS:
+As páginas ficam agrupadas por perfil e área:
 
-- `src/features/auth/{LoginPage,RegisterPage,QRLoginPage}`: entrada, registo e sessão por QR.
-- `src/features/account/ProfilePage`: perfil e alteração de password.
-- `src/pages/admin` e `src/pages/staff`: páginas de gestão, cada uma com o seu JSX e CSS.
-- `src/features/guide`: guia, detalhe de ponto, visita, loja, desafios, satisfação e chat visitante.
-- `src/features/common`: componentes e utilitários partilhados.
-- `src/App.jsx`: composição, navegação e estado global da sessão e do carrinho.
-- `src/styles`: estrutura global, componentes partilhados e regras responsivas.
-- `src/services`, `src/config` e `src/context`: API, configuração e tema.
+- `src/pages/admin`: dashboard, configuração do museu, contas, satisfação e mensagens.
+- `src/pages/staff`: salas, pontos, percursos, desafios, layouts, produtos e encomendas.
+- `src/pages/public/auth`: login, registo, recuperação da password e login por QR.
+- `src/pages/public/visitor`: guia, salas, pontos, percursos, loja, desafios, satisfação e chat.
+- `src/pages/user`: perfil e alterações da conta.
+- `src/components/common`: componentes e utilitários partilhados.
+- `src/App.jsx`: navegação, sessão, carrinho e avisos globais, incluindo notificações do chat.
+- `src/styles`, `src/services`, `src/config` e `src/context`: estilos, pedidos à API, configuração e tema.

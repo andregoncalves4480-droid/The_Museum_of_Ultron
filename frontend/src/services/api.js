@@ -14,10 +14,18 @@ async function withMutationFeedback(message, operation) {
   }
 }
 
-async function sendRequest(path, { token, method, bodyText, signal }) {
+async function sendRequest(path, {
+  token,
+  method,
+  bodyText,
+  body,
+  contentType,
+  timeoutMs = 60000,
+  signal,
+}) {
   let response
   const timeoutController = new AbortController()
-  const timeout = setTimeout(() => timeoutController.abort(), 60000)
+  const timeout = setTimeout(() => timeoutController.abort(), timeoutMs)
   const requestSignal = signal
     ? AbortSignal.any([signal, timeoutController.signal])
     : timeoutController.signal
@@ -26,9 +34,16 @@ async function sendRequest(path, { token, method, bodyText, signal }) {
       method,
       headers: {
         ...(bodyText !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined
+          ? { 'Content-Type': contentType || 'application/octet-stream' }
+          : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      ...(bodyText !== undefined ? { body: bodyText } : {}),
+      ...(bodyText !== undefined
+        ? { body: bodyText }
+        : body !== undefined
+          ? { body }
+          : {}),
       signal: requestSignal,
     })
   } catch (error) {
@@ -81,4 +96,40 @@ async function api(path, { token, method = 'GET', body, signal } = {}) {
   }
 }
 
-export { api, withMutationFeedback }
+async function uploadFile(path, { token, file, signal } = {}) {
+  return sendRequest(path, {
+    token,
+    method: 'POST',
+    body: file,
+    contentType: file?.type || 'application/octet-stream',
+    timeoutMs: 600000,
+    signal,
+  })
+}
+
+async function fetchFile(path, { token, signal } = {}) {
+  let response
+  try {
+    const requestUrl = /^https?:\/\//i.test(path)
+      ? path
+      : path.startsWith('/api/')
+        ? `${API_BASE_URL}${path}`
+        : `${API_BASE_URL}/api${path}`
+    response = await fetch(requestUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal,
+    })
+  } catch (error) {
+    throw new Error('Não foi possível abrir o documento. Verifica a ligação e tenta novamente.', { cause: error })
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    const error = new Error(data.mensagem || `Não foi possível abrir o documento (${response.status}).`)
+    error.status = response.status
+    throw error
+  }
+  return response.blob()
+}
+
+export { api, uploadFile, fetchFile, withMutationFeedback }

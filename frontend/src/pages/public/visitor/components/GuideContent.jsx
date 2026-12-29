@@ -2,12 +2,34 @@ import {
   imageUrl,
   fallbackImageOnError,
   validHttpUrl,
+  documentUrl,
 } from "../../../../components/common/imageUrl";
+import { fetchFile } from "../../../../services/api";
 import QRCode from "react-qr-code";
 import { downloadQR } from "../../../../components/common/downloadQR";
 import "./GuideContent.css";
 
-export function PointCard({ point, onVisit, onOpen }) {
+function abrirDocumentoDeRascunho(event, url, token) {
+  event.preventDefault();
+  const tab = window.open("about:blank", "_blank");
+  if (!tab) {
+    window.alert("Permite a abertura de uma nova janela para consultar o PDF.");
+    return;
+  }
+  tab.opener = null;
+  fetchFile(url, { token })
+    .then((file) => {
+      const objectUrl = URL.createObjectURL(file);
+      tab.location.href = objectUrl;
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    })
+    .catch((error) => {
+      tab.close();
+      window.alert(error.message);
+    });
+}
+
+export function PointCard({ point, onVisit, onOpen, visited = false, visitStarted = false }) {
   const qrUrl = point.qrToken
     ? `${window.location.origin}/#qr-point=${encodeURIComponent(point.qrToken)}`
     : "";
@@ -29,10 +51,21 @@ export function PointCard({ point, onVisit, onOpen }) {
         <button className="secondary" onClick={onOpen}>
           Ver detalhe →
         </button>
-        <button className="primary" onClick={() => onVisit(point)}>
-          Marcar como visitado
+        <button
+          className={visited ? "secondary" : "primary"}
+          disabled={visited}
+          onClick={() => onVisit(point)}
+        >
+          {visited
+            ? "Já visitado"
+            : visitStarted
+              ? "Marcar como visitado"
+              : "Iniciar visita e marcar"}
         </button>
       </div>
+      <p className={`guide-point-visit-state ${visited ? "visited" : ""}`}>
+        {visited ? "✓ Este ponto já faz parte da tua visita." : "○ Ainda por visitar"}
+      </p>
       {qrUrl && (
         <div className="guide-point-qr">
           <div>
@@ -53,23 +86,36 @@ export function PointCard({ point, onVisit, onOpen }) {
   );
 }
 
-export function PointDetail({ point, layout, onBack, onVisit }) {
+export function PointDetail({
+  point,
+  layout,
+  onBack,
+  onVisit,
+  preview = false,
+  token,
+  visited = false,
+  visitStarted = false,
+}) {
   const visible = new Set(layout?.secoesAtivas || []);
-  const sections = layout?.ordemSecoes || [
-    "descricao",
-    "galeria",
-    "video",
-    "documentos",
-  ];
+  const storedVideo =
+    typeof point.video === "string" &&
+    point.video.startsWith("/videos/");
+  const externalVideo = validHttpUrl(point.video);
+  const sections = layout?.ordemSecoes
+    ? [...layout.ordemSecoes]
+    : ["descricao", "galeria", "video", "documentos"];
   const hasImage = Boolean(point.imagem);
   const imageSource = imageUrl(point.imagem);
+  if (storedVideo && !sections.includes("video")) sections.push("video");
   return (
     <article
       className={`point-detail guide-point-detail ${layout?.modelo || "imagem-destaque"}`}
     >
-      <button className="back-link" onClick={onBack}>
-        ← Voltar aos pontos
-      </button>
+      {!preview && (
+        <button type="button" className="back-link" onClick={onBack}>
+          ← Voltar aos pontos
+        </button>
+      )}
       <h1 className="point-detail-title">{point.titulo}</h1>
       <figure
         className={`point-detail-visual ${hasImage ? "" : "placeholder"}`}
@@ -96,16 +142,23 @@ export function PointDetail({ point, layout, onBack, onVisit }) {
           );
         if (
           section === "video" &&
-          visible.has(section) &&
-          validHttpUrl(point.video)
+          (storedVideo || ((visible.has(section) || !layout) && externalVideo))
         )
-          return (
-            <p key={section}>
-              <a
-                href={validHttpUrl(point.video)}
-                target="_blank"
-                rel="noreferrer"
+          return storedVideo ? (
+            <section key={section} className="point-detail-video-section">
+              <h2>Vídeo</h2>
+              <video
+                className="point-detail-video"
+                controls
+                preload="metadata"
+                src={imageUrl(point.video)}
               >
+                O teu navegador não suporta a reprodução deste vídeo.
+              </video>
+            </section>
+          ) : (
+            <p key={section}>
+              <a href={externalVideo} target="_blank" rel="noreferrer">
                 Ver vídeo sobre este ponto ↗
               </a>
             </p>
@@ -113,14 +166,21 @@ export function PointDetail({ point, layout, onBack, onVisit }) {
         if (
           section === "documentos" &&
           visible.has(section) &&
-          point.documentos?.some(validHttpUrl)
+          point.documentos?.some((url) => documentUrl(url, point._id, preview))
         )
           return (
             <section key={section}>
               <h2>Documentos</h2>
-              {point.documentos.filter(validHttpUrl).map((url) => (
+              {point.documentos.filter((url) => documentUrl(url, point._id, preview)).map((url) => (
                 <p key={url}>
-                  <a href={validHttpUrl(url)} target="_blank" rel="noreferrer">
+                  <a
+                    href={documentUrl(url, point._id, preview)}
+                    onClick={preview && url.startsWith("/documents/points/")
+                      ? (event) => abrirDocumentoDeRascunho(event, documentUrl(url, point._id, true), token)
+                      : undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     Abrir documento PDF ↗
                   </a>
                 </p>
@@ -140,9 +200,25 @@ export function PointDetail({ point, layout, onBack, onVisit }) {
       <p className="muted">
         {point.sala?.nome || "Museu"} · {point.categoria}
       </p>
-      <button className="primary" onClick={() => onVisit(point)}>
-        Marcar como visitado
-      </button>
+      {!preview && (
+        <div className="guide-point-detail-actions">
+          <p className={`guide-point-visit-state ${visited ? "visited" : ""}`}>
+            {visited ? "✓ Este ponto já foi visitado." : "○ Este ponto ainda não foi visitado."}
+          </p>
+          <button
+            type="button"
+            className={visited ? "secondary" : "primary"}
+            disabled={visited}
+            onClick={() => onVisit(point)}
+          >
+            {visited
+              ? "Já visitado"
+              : visitStarted
+                ? "Marcar como visitado"
+                : "Iniciar visita e marcar"}
+          </button>
+        </div>
+      )}
     </article>
   );
 }

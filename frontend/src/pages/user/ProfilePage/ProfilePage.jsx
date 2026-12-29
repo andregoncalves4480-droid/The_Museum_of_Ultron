@@ -53,8 +53,10 @@ function ProfilePage({ token, user, notify, onLogout, loggingOut = false }) {
     const file = event.target.files?.[0];
     if (!file) return;
     setError("");
+    const previousPhoto = photo;
     try {
       const base64image = await readImageFile(file);
+      setPhoto(base64image);
       const result = await api("/users/me/foto-perfil", {
         token,
         method: "PATCH",
@@ -63,6 +65,7 @@ function ProfilePage({ token, user, notify, onLogout, loggingOut = false }) {
       setPhoto(result.fotoPerfil);
       notify("Fotografia de perfil atualizada.");
     } catch (err) {
+      setPhoto(previousPhoto);
       setError(err.message);
       event.target.value = "";
     }

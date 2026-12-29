@@ -8,7 +8,11 @@ export function ExploreSection({
   loading,
   onVisit,
   onOpen,
+  visitedPointIds = [],
+  visitStarted = false,
 }) {
+  const visited = new Set(visitedPointIds);
+
   return (
     <div className="explore-section">
       <div className="section-title">
@@ -26,6 +30,8 @@ export function ExploreSection({
             point={point}
             onVisit={onVisit}
             onOpen={() => onOpen(point._id)}
+            visited={visited.has(point._id)}
+            visitStarted={visitStarted}
           />
         ))}
         {!loading && !points.length && (

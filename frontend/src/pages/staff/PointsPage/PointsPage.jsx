@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "react-qr-code";
 import Eyebrow from "../../../components/common/Eyebrow";
 import { UltronSaving } from "../../../components/common/UltronSaving";
-import { api, withMutationFeedback } from "../../../services/api";
+import { api, uploadFile, withMutationFeedback } from "../../../services/api";
 import { downloadQR } from "../../../components/common/downloadQR";
 import { readImageFile } from "../../../components/common/readImageFile";
+import { readPdfFile } from "../../../components/common/readPdfFile";
+import { validateVideoFile } from "../../../components/common/validateVideoFile";
 import {
   imageUrl,
   fallbackImageOnError,
@@ -161,6 +163,16 @@ export function PointsPage({ resource, token, role, notify }) {
     setError("");
     try {
       const formValues = { ...form };
+      const videoFile = isPoints ? formValues.videoFile : null;
+      const pdfFiles =
+        isPoints && Array.isArray(formValues.documentosParaUpload)
+          ? [...formValues.documentosParaUpload]
+          : [];
+      delete formValues.videoFile;
+      delete formValues.documentosParaUpload;
+      // The API returns `null` for points without a video, but expects an
+      // empty string when that optional field is sent back during an update.
+      if (isPoints && formValues.video == null) formValues.video = "";
       delete formValues._id;
       if (
         resource.endpoint === "/percursos" &&
@@ -178,15 +190,68 @@ export function PointsPage({ resource, token, role, notify }) {
         : formValues;
       const path = resource.endpoint + (form._id ? `/${form._id}` : "");
       const refreshed = await withMutationFeedback(
-        "A guardar conteúdo…",
+        videoFile || pdfFiles.length
+          ? "A guardar conteúdo e os anexos…"
+          : "A guardar conteúdo…",
         async () => {
           const result = await api(path, {
             token: sessionToken,
             method: form._id ? "PATCH" : "POST",
             body: values,
           });
+          const pointId = form._id || result.ponto?._id;
+          if (
+            isPoints &&
+            !form._id &&
+            pointId &&
+            (videoFile || pdfFiles.length)
+          ) {
+            setForm((current) => ({ ...current, _id: pointId }));
+          }
+          if (isPoints && videoFile) {
+            if (!pointId) {
+              throw new Error(
+                "Não foi possível identificar o ponto para guardar o vídeo.",
+              );
+            }
+            await uploadFile(`/points-of-interest/${pointId}/video`, {
+              token: sessionToken,
+              file: videoFile,
+            });
+          }
+          if (isPoints && pdfFiles.length) {
+            if (!pointId) {
+              throw new Error(
+                "Não foi possível identificar o ponto para anexar os documentos.",
+              );
+            }
+            for (const [index, pdf] of pdfFiles.entries()) {
+              const documentResult = await api(
+                `/points-of-interest/${pointId}/documentos`,
+                {
+                  token: sessionToken,
+                  method: "POST",
+                  body: { base64pdf: pdf.dataUrl, nomeFicheiro: pdf.name },
+                },
+              );
+              setForm((current) =>
+                current
+                  ? {
+                      ...current,
+                      _id: pointId,
+                      documentos:
+                        documentResult.ponto?.documentos || current.documentos,
+                      documentosParaUpload:
+                        current.documentosParaUpload?.slice(index + 1) || [],
+                    }
+                  : current,
+              );
+            }
+          }
           if (isPoints && result.ponto?.qrToken) {
-            setQrUrl(`${window.location.origin}/#qr-point=${encodeURIComponent(result.ponto.qrToken)}`);
+            setQrUrl(
+              `${window.location.origin}/#qr-point=${encodeURIComponent(result.ponto.qrToken)}`,
+            );
             setQrPointTitle(result.ponto.titulo || form.titulo);
             setQrPointId(result.ponto._id);
           }
@@ -519,9 +584,15 @@ export function PointsPage({ resource, token, role, notify }) {
                         alt={row.titulo || row.nome || "Imagem do registo"}
                         onError={fallbackImageOnError}
                       />
-                    ) : key === "video" && validHttpUrl(getValue(row, key)) ? (
+                    ) : key === "video" &&
+                      (validHttpUrl(getValue(row, key)) ||
+                        getValue(row, key)?.startsWith("/videos/")) ? (
                       <a
-                        href={validHttpUrl(getValue(row, key))}
+                        href={
+                          getValue(row, key)?.startsWith("/videos/")
+                            ? imageUrl(getValue(row, key))
+                            : validHttpUrl(getValue(row, key))
+                        }
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -576,7 +647,7 @@ export function PointsPage({ resource, token, role, notify }) {
                       >
                         ✎ Editar
                       </button>
-                      {isPoints && (
+                      {isPoints && canPublish && (
                         <button
                           className="small-button"
                           title="Ver ou gerar QR"
@@ -658,10 +729,14 @@ export function PointsPage({ resource, token, role, notify }) {
                 <input
                   type="checkbox"
                   checked={Boolean(form.gerarQR)}
-                  onChange={(event) => setForm({ ...form, gerarQR: event.target.checked })}
+                  onChange={(event) =>
+                    setForm({ ...form, gerarQR: event.target.checked })
+                  }
                 />
                 Gerar também um QR Code para este ponto
-                <small>O código ficará disponível na guide e poderá ser descarregado.</small>
+                <small>
+                  O código ficará disponível na guide e poderá ser descarregado.
+                </small>
               </label>
             )}
             {error && (
@@ -669,98 +744,151 @@ export function PointsPage({ resource, token, role, notify }) {
                 {error}
               </div>
             )}
-            {resource.fields.map(([key, label, type]) => (
-              <label key={key}>
-                {label}
-                {type === "textarea" ? (
-                  <textarea
-                    required
-                    value={form[key] || ""}
-                    onChange={(event) =>
-                      setForm({ ...form, [key]: event.target.value })
-                    }
-                  />
-                ) : type === "file" ? (
-                  <>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={async (event) => {
-                        const file = event.target.files?.[0];
-                        if (!file) return;
-                        try {
-                          const base64image = await readImageFile(file);
-                          setForm((current) => ({
-                            ...current,
-                            [key]: base64image,
-                          }));
-                          setError("");
-                        } catch (err) {
-                          setError(err.message);
-                          event.target.value = "";
-                        }
-                      }}
-                    />
-                    <small>PNG, JPEG ou WebP · máximo 8 MB</small>
-                  </>
-                ) : type === "room" ? (
-                  <select
-                    required
-                    value={form[key]?._id || form[key] || ""}
-                    onChange={(event) =>
-                      setForm({ ...form, [key]: event.target.value })
-                    }
-                  >
-                    <option value="">Escolhe uma sala</option>
-                    {rooms.map((room) => (
-                      <option key={room._id} value={room._id}>
-                        {room.nome}
-                      </option>
-                    ))}
-                  </select>
-                ) : type === "point" ? (
-                  <select
-                    required
-                    value={form[key]?._id || form[key] || ""}
-                    onChange={(event) =>
-                      setForm({ ...form, [key]: event.target.value })
-                    }
-                  >
-                    <option value="">Escolhe um ponto</option>
-                    {catalogPoints.map((point) => (
-                      <option key={point._id} value={point._id}>
-                        {point.titulo}
-                      </option>
-                    ))}
-                  </select>
-                ) : type === "points" ? (
-                  <PointSequenceField
-                    points={catalogPoints}
-                    value={form[key]}
-                    onChange={(value) => setForm({ ...form, [key]: value })}
-                  />
-                ) : (
+            {resource.fields.map(([key, label, type]) =>
+              type === "video" ? (
+                <PointVideoField
+                  key={key}
+                  value={form}
+                  onChange={(changes) =>
+                    setForm((current) => ({ ...current, ...changes }))
+                  }
+                  onError={setError}
+                />
+              ) : type === "pdf" ? (
+                <label key={key}>
+                  {label}
                   <input
-                    type={key === "video" ? "url" : "text"}
-                    placeholder={key === "video" ? "https://…" : ""}
-                    required={
-                      key !== "video" &&
-                      key !== "documentos" &&
-                      key !== "ordemSecoes" &&
-                      key !== "secoesAtivas"
-                    }
-                    value={
-                      Array.isArray(form[key])
-                        ? form[key].join(", ")
-                        : form[key] || ""
-                    }
-                    onChange={(event) =>
-                      setForm({ ...form, [key]: event.target.value })
-                    }
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    multiple
+                    onChange={async (event) => {
+                      const files = Array.from(event.target.files || []);
+                      if (!files.length) return;
+                      try {
+                        const documentosParaUpload = await Promise.all(
+                          files.map(readPdfFile),
+                        );
+                        setForm((current) => ({
+                          ...current,
+                          [key]: documentosParaUpload,
+                        }));
+                        setError("");
+                      } catch (err) {
+                        setError(err.message);
+                        event.target.value = "";
+                      }
+                    }}
                   />
-                )}
-              </label>
-            ))}
+                  <small>PDF · máximo 7 MB por ficheiro</small>
+                  {form[key]?.length > 0 && (
+                    <ul className="selected-pdf-list">
+                      {form[key].map((documento, index) => (
+                        <li key={`${documento.name}-${index}`}>
+                          {documento.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </label>
+              ) : (
+                <label key={key}>
+                  {label}
+                  {type === "textarea" ? (
+                    <textarea
+                      required
+                      value={form[key] || ""}
+                      onChange={(event) =>
+                        setForm({ ...form, [key]: event.target.value })
+                      }
+                    />
+                  ) : type === "file" ? (
+                    <>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={async (event) => {
+                          const file = event.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const base64image = await readImageFile(file);
+                            setForm((current) => ({
+                              ...current,
+                              [key]: base64image,
+                            }));
+                            setError("");
+                          } catch (err) {
+                            setError(err.message);
+                            event.target.value = "";
+                          }
+                        }}
+                      />
+                      <small>PNG, JPEG ou WebP · máximo 8 MB</small>
+                      {(form[key] || form.imagem) && (
+                        <img
+                          className="image-upload-preview"
+                          src={imageUrl(form[key] || form.imagem)}
+                          alt={`Pré-visualização: ${label}`}
+                          onError={fallbackImageOnError}
+                        />
+                      )}
+                    </>
+                  ) : type === "room" ? (
+                    <select
+                      required
+                      value={form[key]?._id || form[key] || ""}
+                      onChange={(event) =>
+                        setForm({ ...form, [key]: event.target.value })
+                      }
+                    >
+                      <option value="">Escolhe uma sala</option>
+                      {rooms.map((room) => (
+                        <option key={room._id} value={room._id}>
+                          {room.nome}
+                        </option>
+                      ))}
+                    </select>
+                  ) : type === "point" ? (
+                    <select
+                      required
+                      value={form[key]?._id || form[key] || ""}
+                      onChange={(event) =>
+                        setForm({ ...form, [key]: event.target.value })
+                      }
+                    >
+                      <option value="">Escolhe um ponto</option>
+                      {catalogPoints.map((point) => (
+                        <option key={point._id} value={point._id}>
+                          {point.titulo}
+                        </option>
+                      ))}
+                    </select>
+                  ) : type === "points" ? (
+                    <PointSequenceField
+                      points={catalogPoints}
+                      value={form[key]}
+                      onChange={(value) => setForm({ ...form, [key]: value })}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      required={
+                        key !== "documentos" &&
+                        key !== "ordemSecoes" &&
+                        key !== "secoesAtivas"
+                      }
+                      value={
+                        Array.isArray(form[key])
+                          ? form[key].join(", ")
+                          : form[key] || ""
+                      }
+                      onChange={(event) =>
+                        setForm({ ...form, [key]: event.target.value })
+                      }
+                    />
+                  )}
+                </label>
+              ),
+            )}
             <button className="primary wide" disabled={saving}>
               {saving ? "A guardar…" : "Guardar rascunho"}
             </button>
@@ -768,6 +896,79 @@ export function PointsPage({ resource, token, role, notify }) {
         </div>
       )}
     </section>
+  );
+}
+
+function PointVideoField({ value, onChange, onError }) {
+  const isStoredVideo =
+    typeof value.video === "string" && value.video.startsWith("/videos/");
+  const externalVideo = validHttpUrl(value.video);
+  const previewSource = isStoredVideo ? imageUrl(value.video) : "";
+
+  return (
+    <div className="point-video-field">
+      <label>
+        Link de vídeo (opcional)
+        <input
+          type="url"
+          placeholder="https://…"
+          value={isStoredVideo ? "" : value.video || ""}
+          onChange={(event) =>
+            onChange({ video: event.target.value, videoFile: null })
+          }
+        />
+      </label>
+      {externalVideo && !value.videoFile && (
+        <a href={externalVideo} target="_blank" rel="noreferrer">
+          Abrir vídeo ligado ↗
+        </a>
+      )}
+      <label>
+        Ou carregar um vídeo para o servidor
+        <input
+          type="file"
+          accept="video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogv,.mov"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+              onChange({ videoFile: validateVideoFile(file) });
+              onError("");
+            } catch (err) {
+              onError(err.message);
+            } finally {
+              event.target.value = "";
+            }
+          }}
+        />
+        <small>MP4, WebM, OGG ou MOV · máximo 200 MB</small>
+      </label>
+      {value.videoFile && (
+        <small>
+          Vídeo selecionado: {value.videoFile.name} ·{" "}
+          {(value.videoFile.size / (1024 * 1024)).toFixed(1)} MB
+        </small>
+      )}
+      {previewSource && !value.videoFile && (
+        <video
+          className="point-video-preview"
+          controls
+          preload="metadata"
+          src={previewSource}
+        >
+          O teu navegador não suporta a reprodução deste vídeo.
+        </video>
+      )}
+      {(value.video || value.videoFile) && (
+        <button
+          className="small-button"
+          type="button"
+          onClick={() => onChange({ video: "", videoFile: null })}
+        >
+          Remover vídeo
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -860,4 +1061,3 @@ function PointSequenceField({ points, value, onChange }) {
     </div>
   );
 }
-

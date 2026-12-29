@@ -21,6 +21,7 @@ function GuidePage({
   visitorToken,
   onVisitorSessionInvalid,
   startVisit,
+  finishVisit,
   cart,
   setCart,
   notify,
@@ -38,6 +39,7 @@ function GuidePage({
   const [publicLayout, setPublicLayout] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [visitEnded, setVisitEnded] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [checkout, setCheckout] = useState(false);
   const [buyer, setBuyer] = useState({ nome: "", email: "" });
@@ -71,19 +73,35 @@ function GuidePage({
     return () => { active = false; };
   }, [tab]);
   useEffect(() => {
-    if (!visitorToken || !["Visita", "Satisfação"].includes(tab)) return undefined;
+    if (!visitorToken) return undefined;
     let active = true;
     api("/visitor-progress", { token: visitorToken })
       .then((data) => {
-        if (active)
-          setProgress({
-            progresso: {
-              pontosVisitados: data.pontosInteresseVisitados,
-              desafiosRespondidos: data.desafiosRespondidos,
-              pontosObtidos: data.pontos,
-            },
-            distincoes: data.distincoes || [],
+        if (active) {
+          const idsDoServidor = (data.visitas || [])
+            .map((visita) => visita.pontoInteresse?._id)
+            .filter(Boolean);
+          setProgress((current) => {
+            const pontosVisitadosIds = [
+              ...new Set([
+                ...(current?.pontosVisitadosIds || []),
+                ...idsDoServidor,
+              ]),
+            ];
+            return {
+              progresso: {
+                pontosVisitados: Math.max(
+                  data.pontosInteresseVisitados || 0,
+                  pontosVisitadosIds.length,
+                ),
+                desafiosRespondidos: data.desafiosRespondidos || 0,
+                pontosObtidos: data.pontos || 0,
+              },
+              pontosVisitadosIds,
+              distincoes: data.distincoes || [],
+            };
           });
+        }
       })
       .catch((err) => {
         if (active && err.status === 401) {
@@ -96,7 +114,7 @@ function GuidePage({
     return () => {
       active = false;
     };
-  }, [visitorToken, tab, onVisitorSessionInvalid]);
+  }, [visitorToken, onVisitorSessionInvalid]);
   const activeRoute = tab.startsWith("route:")
     ? routes.find((route) => route._id === tab.slice(6))
     : null;
@@ -128,6 +146,10 @@ function GuidePage({
       : null;
   const routePointIds =
     activeRoute?.pontosInteresse?.map((point) => point?._id || point) || [];
+  const routeVisiblePoints = routePointIds
+    .map((pointId) => points.find((point) => point._id === pointId))
+    .filter(Boolean);
+  const visitedPointIds = new Set(progress?.pontosVisitadosIds || []);
   const visiblePoints = points.filter(
     (point) =>
       `${point.titulo || ""} ${point.descricao || ""}`
@@ -135,17 +157,68 @@ function GuidePage({
         .includes(searchTerm.toLowerCase()) &&
       (!activeRoute || routePointIds.includes(point._id)),
   );
+  async function startGuideVisit() {
+    const sessionToken = await startVisit();
+    if (sessionToken) {
+      setProgress(null);
+      setVisitEnded(false);
+    }
+    return sessionToken;
+  }
+  async function finishCurrentVisit() {
+    const finished = await finishVisit();
+    if (finished) {
+      setVisitEnded(true);
+      setTab("Visita");
+    }
+  }
   async function markVisited(point) {
-    const sessionToken = visitorToken || (await startVisit());
+    if (visitedPointIds.has(point._id)) return;
+    const sessionToken = visitorToken || (await startGuideVisit());
     if (!sessionToken) return;
     try {
-      await api(`/visitor-progress/pontos/${point._id}/visitar`, {
+      const data = await api(`/visitor-progress/pontos/${point._id}/visitar`, {
         token: sessionToken,
         method: "POST",
       });
-      notify("Ponto adicionado à sua visita.");
+      setProgress((current) => {
+        const ids = current?.pontosVisitadosIds || [];
+        if (ids.includes(point._id)) return current;
+        return {
+          ...current,
+          progresso: {
+            pontosVisitados: ids.length + 1,
+            desafiosRespondidos: current?.progresso?.desafiosRespondidos || 0,
+            pontosObtidos: current?.progresso?.pontosObtidos || 0,
+          },
+          pontosVisitadosIds: [...ids, point._id],
+          distincoes: current?.distincoes || [],
+        };
+      });
+      const percursoConcluido = data.novasDistincoes?.[0]?.percurso;
+      notify(
+        percursoConcluido
+          ? `Ponto visitado. Percurso concluído: ${percursoConcluido}.`
+          : "Ponto marcado como visitado.",
+      );
     } catch (err) {
-      notify(err.message);
+      if (err.status === 409) {
+        setProgress((current) => {
+          const ids = current?.pontosVisitadosIds || [];
+          if (ids.includes(point._id)) return current;
+          return {
+            ...current,
+            progresso: {
+              pontosVisitados: ids.length + 1,
+              desafiosRespondidos: current?.progresso?.desafiosRespondidos || 0,
+              pontosObtidos: current?.progresso?.pontosObtidos || 0,
+            },
+            pontosVisitadosIds: [...ids, point._id],
+            distincoes: current?.distincoes || [],
+          };
+        });
+        notify("Este ponto já estava marcado como visitado.");
+      } else notify(err.message);
     }
   }
   async function openScannedQR(rawValue) {
@@ -197,6 +270,21 @@ function GuidePage({
       setError(err.message);
     }
   }
+  const pageTitle = activeRoute
+    ? `Percurso: ${activeRoute.nome}`
+    : tab.startsWith("room:")
+      ? `Sala: ${rooms.find((room) => room._id === tab.slice(5))?.nome || ""}`
+      : tab === "Museu"
+        ? museum?.nome || "Museu"
+        : tab === "Salas"
+          ? "Conheça as salas."
+          : tab === "Loja"
+            ? "A loja do museu."
+            : tab === "Percursos"
+              ? "Escolha o seu percurso."
+              : tab === "Encomendas"
+                ? "As minhas encomendas."
+                : tab;
   return (
     <section className="guide-page">
       <UltronSaving active={loading} message="A carregar o guia…" />
@@ -213,19 +301,26 @@ function GuidePage({
           </button>
         </div>
         {!activePoint && (
-          <h1>
-            {tab === "Museu"
-              ? museum?.nome || "Museu"
-              : tab === "Salas"
-                ? "Conheça as salas."
-                : tab === "Loja"
-                  ? "A loja do museu."
-                  : tab === "Percursos"
-                    ? "Escolha o seu percurso."
-                    : tab === "Encomendas"
-                      ? "As minhas encomendas."
-                      : tab}
-          </h1>
+          <h1>{pageTitle}</h1>
+        )}
+        {tab !== "Visita" && !activePoint && (
+          <div className={`guide-visit-banner ${visitorToken ? "active" : ""}`}>
+            <span>
+              <strong>
+                {visitorToken
+                  ? "Visita em curso"
+                  : visitEnded
+                    ? "Visita terminada"
+                    : "Visita não iniciada"}
+              </strong>
+              {visitorToken && (
+                <> · {progress?.progresso?.pontosVisitados || 0} pontos visitados</>
+              )}
+            </span>
+            <button type="button" onClick={() => setTab("Visita")}>
+              {visitorToken ? "Ver progresso e terminar" : "Gerir visita"} →
+            </button>
+          </div>
         )}
         {error && <div className="error-box">{error}</div>}
         {tab === "Ler QR" && <QRSection onRead={openScannedQR} />}
@@ -236,6 +331,8 @@ function GuidePage({
             layout={visibleLayout}
             onBack={() => setTab("Explorar")}
             onVisit={markVisited}
+            visited={visitedPointIds.has(activePoint._id)}
+            visitStarted={Boolean(visitorToken)}
           />
         )}
         {tab === "Museu" && (
@@ -244,7 +341,7 @@ function GuidePage({
             rooms={rooms}
             points={points}
             visitorToken={visitorToken}
-            startVisit={startVisit}
+            startVisit={startGuideVisit}
             onOpenTab={setTab}
           />
         )}
@@ -282,6 +379,8 @@ function GuidePage({
                     point={point}
                     onVisit={markVisited}
                     onOpen={() => setTab(`point:${point._id}`)}
+                    visited={visitedPointIds.has(point._id)}
+                    visitStarted={Boolean(visitorToken)}
                   />
                 ))}
               {!visiblePoints.some(
@@ -300,6 +399,8 @@ function GuidePage({
             loading={loading}
             onVisit={markVisited}
             onOpen={(id) => setTab(`point:${id}`)}
+            visitedPointIds={[...visitedPointIds]}
+            visitStarted={Boolean(visitorToken)}
           />
         )}
         
@@ -308,28 +409,56 @@ function GuidePage({
             routes={routes}
             loading={loading}
             visitorToken={visitorToken}
-            startVisit={startVisit}
-            onStart={(id) => setTab(`route:${id}`)}
+            startVisit={startGuideVisit}
+            visitedPointIds={[...visitedPointIds]}
+            onStart={(id) => {
+              setSearchTerm("");
+              setTab(`route:${id}`);
+            }}
           />
         )}
         
         {tab.startsWith("route:") && (
-          <div className="card-list">
-            {visiblePoints.map((point) => (
-              <PointCard
-                key={point._id}
-                point={point}
-                onVisit={markVisited}
-                onOpen={() => setTab(`point:${point._id}`)}
-              />
-            ))}
-          </div>
+          <section className="route-detail-section">
+            <button className="back-link" onClick={() => setTab("Percursos")}>
+              ← Voltar a todos os percursos
+            </button>
+            <div className="route-detail-summary">
+              <div>
+                <h2>{activeRoute?.nome || "Percurso"}</h2>
+                <p>{activeRoute?.descricao}</p>
+              </div>
+              <strong>
+                {routeVisiblePoints.filter((point) => visitedPointIds.has(point._id)).length} de {routeVisiblePoints.length} pontos visitados
+              </strong>
+            </div>
+            <p className="muted route-detail-hint">
+              Marca cada ponto depois de o explorares. Os pontos visitados ficam assinalados a verde.
+            </p>
+            <div className="card-list">
+              {routeVisiblePoints.map((point) => (
+                <PointCard
+                  key={point._id}
+                  point={point}
+                  onVisit={markVisited}
+                  onOpen={() => setTab(`point:${point._id}`)}
+                  visited={visitedPointIds.has(point._id)}
+                  visitStarted={Boolean(visitorToken)}
+                />
+              ))}
+              {!loading && !routeVisiblePoints.length && (
+                <p className="muted">Este percurso não tem pontos publicados disponíveis.</p>
+              )}
+            </div>
+          </section>
         )}
         {tab === "Visita" && (
           <VisitSection
             visitorToken={visitorToken}
+            visitEnded={visitEnded}
             progress={progress}
-            onStart={startVisit}
+            onStart={startGuideVisit}
+            onFinish={finishCurrentVisit}
             onRate={() => setTab("Satisfação")}
           />
         )}
@@ -338,7 +467,7 @@ function GuidePage({
           <ChallengesSection
             challenges={challenges}
             visitorToken={visitorToken}
-            startVisit={startVisit}
+            startVisit={startGuideVisit}
             notify={notify}
           />
         )}
@@ -346,14 +475,14 @@ function GuidePage({
           <SupportSection
             visitorToken={visitorToken}
             onVisitorSessionInvalid={onVisitorSessionInvalid}
-            startVisit={startVisit}
+            startVisit={startGuideVisit}
           />
         )}
         {tab === "Satisfação" && (
           <SatisfactionSection
             visitorToken={visitorToken}
             notify={notify}
-            startVisit={startVisit}
+            startVisit={startGuideVisit}
           />
         )}
         {tab === "Loja" && (
@@ -362,7 +491,7 @@ function GuidePage({
             cart={cart}
             setCart={setCart}
             visitorToken={visitorToken}
-            startVisit={startVisit}
+            startVisit={startGuideVisit}
             onCheckout={() => setCheckout(true)}
           />
         )}
@@ -419,7 +548,9 @@ function GuidePage({
         ].map((item) => (
           <button
             className={
-              tab === item || (item === "Salas" && tab.startsWith("room:"))
+              tab === item ||
+              (item === "Salas" && tab.startsWith("room:")) ||
+              (item === "Percursos" && tab.startsWith("route:"))
                 ? "active"
                 : ""
             }

@@ -22,6 +22,10 @@ const visitorSessionSchema = new mongoose.Schema({
     expiresAt: {
         type: Date,
         required: true
+    },
+    dadosDemonstracao: {
+        type: Boolean,
+        default: false
     }
 }, {
     timestamps: true

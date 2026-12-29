@@ -19,6 +19,10 @@ const routeCompletionSchema = new mongoose.Schema({
     dataConclusao: {
         type: Date,
         default: Date.now
+    },
+    dadosDemonstracao: {
+        type: Boolean,
+        default: false
     }
 }, { timestamps: true });
 

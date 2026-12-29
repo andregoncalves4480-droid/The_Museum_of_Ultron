@@ -25,6 +25,10 @@ const satisfactionSchema = new mongoose.Schema({
         trim: true,
         default: '',
         maxlength: 1000
+    },
+    dadosDemonstracao: {
+        type: Boolean,
+        default: false
     }
 }, { timestamps: true });
 

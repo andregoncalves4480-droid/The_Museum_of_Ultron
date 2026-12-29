@@ -1,0 +1,271 @@
+{
+  "museumconfigs": [
+    {
+      "_id": "6b27ed031f72c4f7c248e364",
+      "nome": "Museu de Demonstração",
+      "descricao": "Um espaço dedicado à história, cultura e património.",
+      "morada": "Felgueiras, Portugal",
+      "telefone": "255 000 000",
+      "email": "info@museu.pt",
+      "website": "https://www.museu.pt",
+      "horario": "Terça-feira a Domingo: 10:00 - 18:00",
+      "precoEntrada": 0,
+      "imagem": null
+    }
+  ],
+  "rooms": [
+    {
+      "_id": "6b27f8b61f72c4f7c248e36a",
+      "nome": "Sala de Arqueologia",
+      "descricao": "Objetos e vestígios das primeiras comunidades.",
+      "piso": 0,
+      "imagem": "images/rooms/1797965765795-033421fcb8e74c55.jpg",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e36b",
+      "nome": "Sala de Arte e Cultura",
+      "descricao": "Peças artísticas e manifestações culturais.",
+      "piso": 1,
+      "imagem": "images/rooms/1797965774890-f8856664c7cd9679.jpg",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e36c",
+      "nome": "Sala de História",
+      "descricao": "Documentos e objetos que contam a história local.",
+      "piso": 2,
+      "imagem": "images/rooms/1797965782105-2cc9e216beb9fa51.jpg",
+      "estadoPublicacao": "publicado"
+    }
+  ],
+  "pointofinterests": [
+    {
+      "_id": "6b27f8b61f72c4f7c248e36d",
+      "titulo": "Artefactos Pré-Históricos",
+      "descricao": "Ferramentas e objetos utilizados pelas primeiras comunidades humanas.",
+      "categoria": "Arqueologia",
+      "sala": "6b27f8b61f72c4f7c248e36a",
+      "imagem": "images/points/1797965577183-0063cd932bde4773.jpg",
+      "documentos": [],
+      "video": "/videos/ponto-6b27f8b61f72c4f7c248e36d-1797967866293-3a253fbf53f4e7c5.mp4",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e36e",
+      "titulo": "Cerâmica Antiga",
+      "descricao": "Peças de cerâmica utilizadas no quotidiano das comunidades antigas.",
+      "categoria": "Arqueologia",
+      "sala": "6b27f8b61f72c4f7c248e36a",
+      "imagem": "images/points/1797965598274-86b0b2a58ca09379.jpg",
+      "documentos": [],
+      "video": "/videos/ponto-6b27f8b61f72c4f7c248e36e-1797967877886-1a276ed31da906a6.mp4",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e36f",
+      "titulo": "Pintura Tradicional",
+      "descricao": "Obras que representam tradições e costumes da região.",
+      "categoria": "Arte",
+      "sala": "6b27f8b61f72c4f7c248e36b",
+      "imagem": "images/points/1797965660259-1941a2aa2cbd179d.jpg",
+      "documentos": [],
+      "video": "/videos/ponto-6b27f8b61f72c4f7c248e36f-1797967920409-5a3e1377b7a09528.mp4",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e370",
+      "titulo": "Escultura Histórica",
+      "descricao": "Esculturas que representam diferentes períodos artísticos.",
+      "categoria": "Arte",
+      "sala": "6b27f8b61f72c4f7c248e36b",
+      "imagem": "images/points/1797965645356-c281c99b221353a9.jpg",
+      "documentos": [],
+      "video": "/videos/ponto-6b27f8b61f72c4f7c248e370-1797967901827-08f57b3560498429.mp4",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e371",
+      "titulo": "Documentos Históricos",
+      "descricao": "Registos documentais que testemunham acontecimentos do passado.",
+      "categoria": "História",
+      "sala": "6b27f8b61f72c4f7c248e36c",
+      "imagem": "images/points/1797965609581-edffa305aab64651.jpg",
+      "documentos": [],
+      "video": "/videos/ponto-6b27f8b61f72c4f7c248e371-1797967890721-35826191cb965bff.mp4",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e372",
+      "titulo": "Objetos do Quotidiano",
+      "descricao": "Objetos utilizados pelas populações em diferentes épocas.",
+      "categoria": "História",
+      "sala": "6b27f8b61f72c4f7c248e36c",
+      "imagem": "images/points/1797965653538-876748e54f9790ce.jpg",
+      "documentos": [],
+      "video": "/videos/ponto-6b27f8b61f72c4f7c248e372-1797967910944-bf2fbad77aead30a.mp4",
+      "estadoPublicacao": "publicado"
+    }
+  ],
+  "percursos": [
+    {
+      "_id": "6b27f8b61f72c4f7c248e373",
+      "nome": "Percurso Arqueológico",
+      "descricao": "Descubra os vestígios arqueológicos e as primeiras comunidades.",
+      "duracaoEstimada": 30,
+      "pontosInteresse": [
+        "6b27f8b61f72c4f7c248e36d",
+        "6b27f8b61f72c4f7c248e36e"
+      ],
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e374",
+      "nome": "Percurso Histórico e Cultural",
+      "descricao": "Explore a arte, a cultura e a história através das coleções.",
+      "duracaoEstimada": 45,
+      "pontosInteresse": [
+        "6b27f8b61f72c4f7c248e36f",
+        "6b27f8b61f72c4f7c248e370",
+        "6b27f8b61f72c4f7c248e371",
+        "6b27f8b61f72c4f7c248e372"
+      ],
+      "estadoPublicacao": "rascunho"
+    }
+  ],
+  "challenges": [
+    {
+      "_id": "6b27f8b61f72c4f7c248e375",
+      "pergunta": "Para que eram utilizados os artefactos pré-históricos?",
+      "opcoes": [
+        "Para atividades do quotidiano",
+        "Para comunicação digital",
+        "Para transporte aéreo"
+      ],
+      "respostaCorreta": 0,
+      "pontos": 10,
+      "pontoInteresse": "6b27f8b61f72c4f7c248e36d",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e376",
+      "pergunta": "Qual era uma das principais utilizações da cerâmica antiga?",
+      "opcoes": [
+        "Armazenar alimentos e líquidos",
+        "Construir computadores",
+        "Produzir eletricidade"
+      ],
+      "respostaCorreta": 0,
+      "pontos": 10,
+      "pontoInteresse": "6b27f8b61f72c4f7c248e36e",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e377",
+      "pergunta": "O que representa a pintura tradicional?",
+      "opcoes": [
+        "Apenas acontecimentos futuros",
+        "Tradições e costumes",
+        "Instruções tecnológicas"
+      ],
+      "respostaCorreta": 1,
+      "pontos": 15,
+      "pontoInteresse": "6b27f8b61f72c4f7c248e36f",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e378",
+      "pergunta": "Qual é a importância dos documentos históricos?",
+      "opcoes": [
+        "Registar e testemunhar acontecimentos",
+        "Substituir todas as obras de arte",
+        "Criar objetos de cerâmica"
+      ],
+      "respostaCorreta": 0,
+      "pontos": 15,
+      "pontoInteresse": "6b27f8b61f72c4f7c248e371",
+      "estadoPublicacao": "publicado"
+    }
+  ],
+  "products": [
+    {
+      "_id": "6b27f8b61f72c4f7c248e379",
+      "nome": "Postal do Museu",
+      "descricao": "Postal ilustrado com uma imagem do museu.",
+      "categoria": "postal",
+      "preco": 2.5,
+      "stock": 101,
+      "imagem": "images/products/1797965674776-5b7942b4494a1715.jpg",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e37a",
+      "nome": "Livro de História",
+      "descricao": "Livro sobre a história e o património da região.",
+      "categoria": "livro",
+      "preco": 12.5,
+      "stock": 30,
+      "imagem": "images/products/1797965688931-dbdb12ae6d235c9d.jpg",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e37b",
+      "nome": "Caneca do Museu",
+      "descricao": "Caneca comemorativa com identificação do museu.",
+      "categoria": "caneca",
+      "preco": 7.5,
+      "stock": 50,
+      "imagem": "images/products/1797965696622-f7ffc5cdda23ba0b.jpg",
+      "estadoPublicacao": "publicado"
+    },
+    {
+      "_id": "6b27f8b61f72c4f7c248e37c",
+      "nome": "Íman de Coleção",
+      "descricao": "Íman comemorativo para recordar a visita.",
+      "categoria": "íman",
+      "preco": 3.5,
+      "stock": 75,
+      "imagem": "images/products/1797965702977-f94436b8f178cab4.jpg",
+      "estadoPublicacao": "publicado"
+    }
+  ],
+  "layoutconfigs": [],
+  "qrpointofinterests": [
+    {
+      "_id": "6b27f8c61f72c4f7c248e38a",
+      "token": "890a74ec8e9347aa0c8d64f188247adc561c42fa384cae82c330cdf8e1c3c53f",
+      "tokenHash": "5b59d31af11ac944608e1e64719c67327bf0d470e484db6d837e648b2b486a28",
+      "ponto": "6b27f8b61f72c4f7c248e36d"
+    },
+    {
+      "_id": "6b27fb771f72c4f7c248e38b",
+      "token": "a4fd0488fa4626293dbbaf630af50dceaca59dae204bd3019b57eed5fa8f057f",
+      "tokenHash": "8a0b2b9fcfeac6bd5ff935fcb857f568a9e6e44041c18acb546f46a984539ca9",
+      "ponto": "6b27f8b61f72c4f7c248e36e"
+    },
+    {
+      "_id": "6b27fb7c1f72c4f7c248e38c",
+      "token": "f65deaaab4df75a454c96b2b8679f0bd876ebdc68f09a28a5267d9e8f90c576e",
+      "tokenHash": "717dcbd47b53084fecf3e666570b4cf5366ac505dc89a71d1230717698682ebb",
+      "ponto": "6b27f8b61f72c4f7c248e371"
+    },
+    {
+      "_id": "6b27fb7f1f72c4f7c248e38d",
+      "token": "249f67689bb3dc279f4a7ff256e5859004f1e7c20497a080c08659f14086a4b8",
+      "tokenHash": "bb9f692323d8ad45d4e417f4f23e9dc64214fdc9a0310137a6a5c96617f2248c",
+      "ponto": "6b27f8b61f72c4f7c248e36f"
+    },
+    {
+      "_id": "6b27fb801f72c4f7c248e38e",
+      "token": "9a594ef74946f6ff8b5d27835df46bdbe99c92c1ae17aec6c8abad22127f3844",
+      "tokenHash": "ff0a34464e136f058612075acbde26666abd1376cf25a25edaa799ed3b5d432c",
+      "ponto": "6b27f8b61f72c4f7c248e372"
+    },
+    {
+      "_id": "6b27fb811f72c4f7c248e38f",
+      "token": "86b239e301858317149626f8ef448f60fc2f5d0c40c94984b0fa34cb79675b65",
+      "tokenHash": "9287bc27baef6362a4a92286977777a8680df528ffec33e18a448bd8b79651fe",
+      "ponto": "6b27f8b61f72c4f7c248e370"
+    }
+  ]
+}

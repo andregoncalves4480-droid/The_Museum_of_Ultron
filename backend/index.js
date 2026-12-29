@@ -5,6 +5,16 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
+const swaggerDocument = require('./docs/openapi.json');
+
+let swaggerUi;
+try {
+    swaggerUi = require('swagger-ui-express');
+} catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND' || !error.message.includes('swagger-ui-express')) {
+        throw error;
+    }
+}
 
 const connectDB = require('./config/db');
 const socketAuthMiddleware = require('./middleware/socketAuthMiddleware');
@@ -46,7 +56,6 @@ io.use(socketAuthMiddleware);
 io.on('connection', (socket) => {
     const utilizador = socket.data.utilizador;
 
-    // Adicionar administrador ou gestor à sala privada
     socket.join('backoffice');
 
     console.log(
@@ -71,6 +80,7 @@ app.use(express.urlencoded({
 
 // Disponibilizar imagens
 app.use('/images', express.static(path.join(__dirname, 'images')));
+app.use('/videos', express.static(path.join(__dirname, 'videos')));
 
 // Registar endpoints por área funcional.
 mountRoutes(app);
@@ -83,7 +93,7 @@ app.use((error, req, res, next) => {
     if (status >= 500) console.error('Erro não tratado na API:', error);
 
     const mensagem = status === 413
-        ? 'O pedido é demasiado grande. As imagens devem ter no máximo 8 MB.'
+        ? 'O pedido é demasiado grande. As imagens têm um máximo de 8 MB, os PDFs de 7 MB e os vídeos de 200 MB.'
         : status >= 500
             ? 'Ocorreu um erro interno. Tenta novamente.'
             : error.message;
@@ -94,19 +104,26 @@ app.use((error, req, res, next) => {
 // Disponibilizar Socket.IO nas rotas
 app.set('io', io);
 
-// Documentação OpenAPI para explorar os contratos da API.
+// Documento Swagger 2.0 e interface de exploração da API.
 app.get('/api-docs/openapi.json', (req, res) => {
-    res.sendFile(path.join(__dirname, 'docs', 'openapi.json'));
+    res.json(swaggerDocument);
 });
 
-app.get('/api-docs', (req, res) => {
-    res.type('html').send(
-        '<!doctype html><html lang="pt-PT"><meta charset="utf-8">' +
-        '<title>API do Museu — OpenAPI</title><h1>API do Museu</h1>' +
-        '<p><a href="/api-docs/openapi.json">Abrir especificação OpenAPI 3.0</a></p>' +
-        '</html>'
-    );
-});
+if (swaggerUi) {
+    app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, {
+        customSiteTitle: 'API do Museu — Swagger'
+    }));
+} else {
+    app.get('/api-docs', (req, res) => {
+        res.type('html').send(
+            '<!doctype html><html lang="pt-PT"><meta charset="utf-8">' +
+            '<title>API do Museu — Swagger</title><h1>API do Museu</h1>' +
+            '<p>A interface Swagger fica disponível depois de instalar as dependências do backend com <code>npm install</code>.</p>' +
+            '<p><a href="/api-docs/openapi.json">Consultar o documento Swagger 2.0</a></p>' +
+            '</html>'
+        );
+    });
+}
 
 // Rota inicial
 app.get('/', (req, res) => {

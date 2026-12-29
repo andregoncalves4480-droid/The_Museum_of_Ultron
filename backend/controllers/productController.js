@@ -3,7 +3,7 @@ const Product = require('../models/Product');
 const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
-const deleteImageAsset = require('../utils/deleteImageAsset');
+const deleteImageFile = require('../utils/deleteImageFile');
 
 // Validar e obter paginação
 const obterPaginacao = (query) => {
@@ -492,7 +492,7 @@ const removerProduto = async (req, res, next) => {
 };
 
 const eliminarImagemProduto = (caminhoImagem) => {
-    deleteImageAsset(caminhoImagem);
+    deleteImageFile(caminhoImagem);
     if (!caminhoImagem || !caminhoImagem.startsWith('images/products/')) {
         return;
     }

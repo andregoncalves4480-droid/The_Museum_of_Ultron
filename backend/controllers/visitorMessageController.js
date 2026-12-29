@@ -123,12 +123,6 @@ const enviarMensagemVisitante = async (req, res, next) => {
             mensagem: mensagem.trim()
         });
 
-        const io = req.app.get('io');
-
-        if (io) {
-            io.emit('nova-mensagem');
-        }
-
         return res.status(201).json({
             mensagem: 'Mensagem enviada com sucesso!',
             dados: novaMensagem
@@ -382,12 +376,6 @@ const responderVisitante = async (req, res, next) => {
             remetente: 'museu',
             mensagem: mensagem.trim()
         });
-
-        const io = req.app.get('io');
-
-        if (io) {
-            io.emit('nova-resposta');
-        }
 
         return res.status(201).json({
             mensagem: 'Resposta enviada com sucesso!',

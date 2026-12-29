@@ -1,7 +1,7 @@
 
 const mongoose = require('mongoose');
-const connectDB = require('../config/db');
 const Role = require('../models/Role');
+const { validarDestinoDemonstracao } = require('./seedDemo');
 
 const roles = [
     {
@@ -30,17 +30,27 @@ const roles = [
         permissoes: [
             'conteudos:criar',
             'conteudos:editar',
+            'pontos-interesse:criar',
+            'pontos-interesse:editar',
             'media:gerir',
-            'rotas:editar',
+            'percursos:criar',
+            'percursos:editar',
+            'desafios:criar',
             'desafios:editar',
-            'layouts:editar'
+            'layouts:criar',
+            'layouts:editar',
+            'mensagens:responder'
         ]
     }
 ];
 
 const seedRoles = async () => {
     try {
-        await connectDB();
+        const uri = validarDestinoDemonstracao(
+            process.env.DEMO_MONGODB_URI,
+            process.argv.slice(2)
+        );
+        await mongoose.connect(uri);
 
         for (const dadosRole of roles) {
             await Role.findOneAndUpdate(
@@ -55,9 +65,12 @@ const seedRoles = async () => {
         console.log('\nPerfis configurados com sucesso!');
     } catch (error) {
         console.error('Erro ao configurar os perfis:', error.message);
+        process.exitCode = 1;
     } finally {
-        await mongoose.disconnect();
+        if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
     }
 };
 
-seedRoles();
+if (require.main === module) seedRoles();
+
+module.exports = { seedRoles };

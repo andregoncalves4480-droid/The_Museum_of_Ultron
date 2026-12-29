@@ -2,12 +2,22 @@
 const express = require('express');
 const router = express.Router();
 
-const { register, login, logout, sendPasswordReset, resetPassword} = require('../controllers/authController');
+const {
+    register,
+    confirmRegistrationEmail,
+    login,
+    logout,
+    sendPasswordReset,
+    resetPassword
+} = require('../controllers/authController');
 const verificarToken = require('../middleware/authMiddleware');
 const verificarTipo = require('../middleware/roleMiddleware');
 const { gerarQRLogin, validarQRLogin } = require('../controllers/qrLoginController');
 // Registar utilizador
 router.post('/register', register);
+router.post('/confirm-registration', (req, res, next) => {
+    confirmRegistrationEmail(req, res).catch(next);
+});
 
 // Iniciar sessão
 router.post('/login', login);

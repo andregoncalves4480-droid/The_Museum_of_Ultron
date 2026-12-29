@@ -6,6 +6,10 @@ const {
     listarPontos,
     listarPontosPublicados,
     editarPonto,
+    carregarVideoPonto,
+    carregarDocumentoPonto,
+    consultarDocumentoPontoPublicado,
+    consultarDocumentoPonto,
     removerPonto,
     alterarEstado,
     alterarImagem,
@@ -24,6 +28,7 @@ const verificarTipo = require('../middleware/roleMiddleware');
 
 // Rotas públicas
 router.get('/publicadas', listarPontosPublicados);
+router.get('/publicadas/:id/documentos/:filename', consultarDocumentoPontoPublicado);
 router.get('/qr/:token', consultarPontoQRPointOfInterest);
 
 // Proteger as restantes rotas
@@ -44,6 +49,24 @@ router.patch(
     '/:id',
     verificarTipo('administrador', 'gestor', 'utilizador'),
     editarPonto
+);
+
+router.post(
+    '/:id/video',
+    verificarTipo('administrador', 'gestor', 'utilizador'),
+    carregarVideoPonto
+);
+
+router.post(
+    '/:id/documentos',
+    verificarTipo('administrador', 'gestor', 'utilizador'),
+    carregarDocumentoPonto
+);
+
+router.get(
+    '/:id/documentos/:filename',
+    verificarTipo('administrador', 'gestor', 'utilizador'),
+    consultarDocumentoPonto
 );
 
 // Gerar ou renovar QR Code de um ponto

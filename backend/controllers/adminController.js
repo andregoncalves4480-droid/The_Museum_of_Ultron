@@ -2,6 +2,7 @@
 const User = require('../models/User');
 const Role = require('../models/Role');
 const bcrypt = require('bcrypt');
+const mail = require('../utils/mail');
 
 // Obter paginação
 const obterPaginacao = (query) => {
@@ -38,6 +39,7 @@ const obterFiltros = async (query, estadoForcado = null) => {
         filtro.estado = estadoForcado;
     } else if (query.estado) {
         const estadosPermitidos = [
+            'confirmacao_pendente',
             'pendente',
             'ativo',
             'inativo',
@@ -214,6 +216,7 @@ const aprovarUtilizador = async (req, res) => {
 
         utilizador.estado = 'ativo';
         await utilizador.save();
+        await mail.notifyAccountStateChange(utilizador);
 
         res.status(200).json({
             mensagem: 'Utilizador aprovado com sucesso!',
@@ -253,6 +256,7 @@ const rejeitarUtilizador = async (req, res) => {
 
         utilizador.estado = 'rejeitado';
         await utilizador.save();
+        await mail.notifyAccountStateChange(utilizador);
 
         res.status(200).json({
             mensagem: 'Registo rejeitado com sucesso!',
@@ -291,6 +295,7 @@ const reverUtilizador = async (req, res) => {
 
         utilizador.estado = 'pendente';
         await utilizador.save();
+        await mail.notifyAccountStateChange(utilizador);
 
         res.status(200).json({
             mensagem: 'Registo reverteido com sucesso!',
@@ -424,6 +429,7 @@ const desativarUtilizador = async (req, res) => {
 
         utilizador.estado = 'inativo';
         await utilizador.save();
+        await mail.notifyAccountStateChange(utilizador);
 
         res.status(200).json({
             mensagem: 'Conta desativada com sucesso!'
@@ -457,6 +463,7 @@ const reativarUtilizador = async (req, res) => {
 
         utilizador.estado = 'ativo';
         await utilizador.save();
+        await mail.notifyAccountStateChange(utilizador);
 
         res.status(200).json({
             mensagem: 'Conta reativada com sucesso!',
@@ -587,6 +594,7 @@ const criarUtilizador = async (req, res) => {
             role: perfil._id,
             estado: 'ativo'
         });
+        await mail.notifyAccountStateChange(novoUtilizador);
 
         res.status(201).json({
             mensagem: 'Utilizador criado com sucesso!',

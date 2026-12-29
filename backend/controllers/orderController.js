@@ -135,22 +135,6 @@ const finalizarCompra = async (req, res, next) => {
             }
         });
 
-        // Notificar o backoffice de uma nova encomenda
-        const io = req.app.get('io');
-
-        if (io) {
-            io.to('backoffice').emit('nova_encomenda', {
-                mensagem: 'Foi recebida uma nova encomenda.',
-                encomenda: {
-                    id: encomenda._id,
-                    total: encomenda.total,
-                    estado: encomenda.estado,
-                    quantidadeProdutos: encomenda.produtos.length,
-                    dataCriacao: encomenda.createdAt
-                }
-            });
-        }
-
         return res.status(201).json({
             mensagem: 'Compra realizada com sucesso!',
             encomenda
@@ -413,6 +397,12 @@ const alterarEstadoEncomenda = async (req, res, next) => {
             });
         }
 
+        if (encomenda.estado === 'concluido') {
+            return res.status(400).json({
+                mensagem: 'Uma encomenda concluída não pode ter o estado alterado.'
+            });
+        }
+
         // Definir transições permitidas
         const transicoes = {
             pago: ['em_preparacao', 'cancelado'],
@@ -457,35 +447,6 @@ const alterarEstadoEncomenda = async (req, res, next) => {
                     {
                         $inc: { stock: item.quantidade }
                     }
-                );
-            }
-        }
-
-        // Notificar o backoffice da alteração
-        const io = req.app.get('io');
-
-        if (io) {
-            const dadosNotificacao = {
-                mensagem: estado === 'cancelado'
-                    ? 'Uma encomenda foi cancelada.'
-                    : 'O estado de uma encomenda foi atualizado.',
-                encomenda: {
-                    id: encomendaAtualizada._id,
-                    estadoAnterior: encomenda.estado,
-                    estadoAtual: encomendaAtualizada.estado,
-                    total: encomendaAtualizada.total
-                }
-            };
-
-            io.to('backoffice').emit(
-                'estado_encomenda_atualizado',
-                dadosNotificacao
-            );
-
-            if (estado === 'cancelado') {
-                io.to('backoffice').emit(
-                    'encomenda_cancelada',
-                    dadosNotificacao
                 );
             }
         }

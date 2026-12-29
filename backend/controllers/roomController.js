@@ -5,10 +5,10 @@ const PointOfInterest = require('../models/PointOfInterest');
 const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
-const deleteImageAsset = require('../utils/deleteImageAsset');
+const deleteImageFile = require('../utils/deleteImageFile');
 
 const eliminarImagemSala = (caminho) => {
-    deleteImageAsset(caminho);
+    deleteImageFile(caminho);
     if (!caminho || !caminho.startsWith('images/rooms/')) return;
     const ficheiro = path.join(__dirname, '..', caminho);
     if (fs.existsSync(ficheiro)) fs.unlinkSync(ficheiro);
@@ -107,13 +107,25 @@ const listarSalas = async (req, res, next) => {
 
         const filtro = {};
 
-        // Cada colaborador só pode consultar as salas que criou.
+        // Utilizadores consultam salas publicadas e os próprios rascunhos.
         if (req.utilizador.role === 'utilizador') {
-            filtro.criadoPor = req.utilizador.id;
-        }
-
-        // Filtrar por estado de publicação
-        if (req.query.estado) {
+            if (req.query.estado && !['publicado', 'rascunho'].includes(req.query.estado)) {
+                return res.status(403).json({
+                    mensagem: 'Estado de publicação inválido para esta conta.'
+                });
+            }
+            if (req.query.estado === 'rascunho') {
+                filtro.estadoPublicacao = 'rascunho';
+                filtro.criadoPor = req.utilizador.id;
+            } else if (req.query.estado === 'publicado') {
+                filtro.estadoPublicacao = 'publicado';
+            } else {
+                filtro.$or = [
+                    { estadoPublicacao: 'publicado' },
+                    { estadoPublicacao: 'rascunho', criadoPor: req.utilizador.id }
+                ];
+            }
+        } else if (req.query.estado) {
             if (!['rascunho', 'publicado'].includes(req.query.estado)) {
                 return res.status(400).json({
                     mensagem: 'Estado de publicação inválido.'

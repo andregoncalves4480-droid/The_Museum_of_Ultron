@@ -5,7 +5,9 @@ const Room = require('../models/Room');
 const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
-const deleteImageAsset = require('../utils/deleteImageAsset');
+const deleteImageFile = require('../utils/deleteImageFile');
+const { storeVideoStream, deleteVideoAsset, MAX_VIDEO_BYTES } = require('../utils/videoStorage');
+const { storePointPdf, deletePointPdf, isStoredPointPdf, MAX_PDF_BYTES } = require('../utils/documentStorage');
 const QRPointOfInterest = require('../models/QRPointOfInterest');
 const crypto = require('crypto');
 
@@ -17,6 +19,9 @@ const linkHttpValido = (valor) => {
         return false;
     }
 };
+
+const documentoValido = (valor) => typeof valor === 'string' && Boolean(valor.trim()) &&
+    (isStoredPointPdf(valor) || linkHttpValido(valor.trim()));
 
 // Obter paginação
 const obterPaginacao = (query) => {
@@ -130,8 +135,8 @@ const criarPonto = async (req, res, next) => {
         if (video !== undefined && !linkHttpValido(video)) {
             return res.status(400).json({ mensagem: 'O vídeo deve usar uma ligação completa HTTP ou HTTPS.' });
         }
-        if (documentos !== undefined && (!Array.isArray(documentos) || !documentos.every(linkHttpValido))) {
-            return res.status(400).json({ mensagem: 'Os documentos devem ser ligações completas HTTP ou HTTPS.' });
+        if (documentos !== undefined && (!Array.isArray(documentos) || !documentos.every(documentoValido))) {
+            return res.status(400).json({ mensagem: 'Os documentos devem ser ligações HTTP/HTTPS ou PDFs carregados para o museu.' });
         }
 
         // Validar campos obrigatórios
@@ -160,6 +165,9 @@ const criarPonto = async (req, res, next) => {
                 mensagem: 'Sala não encontrada.'
             });
         }
+        if (req.utilizador.role === 'utilizador' && salaExiste.estadoPublicacao !== 'publicado') {
+            return res.status(403).json({ mensagem: 'Só podes associar o ponto a uma sala publicada.' });
+        }
 
         // Guardar imagem, caso tenha sido enviada
         let caminhoImagem = null;
@@ -182,7 +190,7 @@ const criarPonto = async (req, res, next) => {
             sala,
             imagem: caminhoImagem,
             documentos,
-            video,
+            video: typeof video === 'string' ? video.trim() || null : null,
             criadoPor: req.utilizador.id
         });
 
@@ -391,6 +399,10 @@ const editarPonto = async (req, res, next) => {
             }
         }
 
+        const documentosOriginais = [...(ponto.documentos || [])];
+
+        const videoOriginal = ponto.video;
+
         const {
             titulo,
             descricao,
@@ -448,14 +460,17 @@ const editarPonto = async (req, res, next) => {
                     mensagem: 'Sala não encontrada.'
                 });
             }
+            if (req.utilizador.role === 'utilizador' && salaExiste.estadoPublicacao !== 'publicado') {
+                return res.status(403).json({ mensagem: 'Só podes associar o ponto a uma sala publicada.' });
+            }
 
             ponto.sala = sala;
         }
 
         if (documentos !== undefined) {
-            if (!Array.isArray(documentos)) {
+            if (!Array.isArray(documentos) || !documentos.every(documentoValido)) {
                 return res.status(400).json({
-                    mensagem: 'Os documentos devem ser enviados numa lista.'
+                    mensagem: 'Os documentos devem ser ligações HTTP/HTTPS ou PDFs carregados para o museu.'
                 });
             }
 
@@ -463,7 +478,13 @@ const editarPonto = async (req, res, next) => {
         }
 
         if (video !== undefined) {
-            if (typeof video !== 'string') {
+            const valorVideo = typeof video === 'string' ? video.trim() : '';
+            const mediaGuardado =
+                /^\/videos\/[A-Za-z0-9_-]+\.(?:mp4|webm|ogv|mov)$/i.test(valorVideo);
+            if (
+                typeof video !== 'string' ||
+                (valorVideo && !mediaGuardado && !linkHttpValido(valorVideo))
+            ) {
                 return res.status(400).json({
                     mensagem: 'O endereço do vídeo é inválido.'
                 });
@@ -471,6 +492,8 @@ const editarPonto = async (req, res, next) => {
 
             ponto.video = video.trim() || null;
         }
+
+        const videoAnterior = videoOriginal !== ponto.video ? videoOriginal : null;
 
         let fotografiaAnterior = null;
         if (req.body.base64image) {
@@ -483,7 +506,14 @@ const editarPonto = async (req, res, next) => {
         }
 
         await ponto.save();
+        for (const documento of documentosOriginais) {
+            if (!ponto.documentos.includes(documento)) {
+                await deletePointPdf(documento);
+            }
+        }
         eliminarImagem(fotografiaAnterior);
+        eliminarImagem(videoAnterior);
+        deleteVideoAsset(videoAnterior);
 
         return res.status(200).json({
             mensagem: 'Ponto de interesse atualizado com sucesso!',
@@ -492,6 +522,185 @@ const editarPonto = async (req, res, next) => {
 
     } catch (error) {
         next(error);
+    }
+};
+
+// Guardar um vídeo em streaming na pasta videos do backend.
+const carregarVideoPonto = async (req, res, next) => {
+    try {
+        const pontoId = req.params.id;
+        if (!mongoose.Types.ObjectId.isValid(pontoId)) {
+            return res.status(400).json({ mensagem: 'Identificador do ponto de interesse inválido.' });
+        }
+
+        const ponto = await PointOfInterest.findById(pontoId);
+        if (!ponto) {
+            return res.status(404).json({ mensagem: 'Ponto de interesse não encontrado.' });
+        }
+
+        if (req.utilizador.role === 'utilizador' && (
+            ponto.criadoPor?.toString() !== req.utilizador.id.toString() ||
+            ponto.estadoPublicacao !== 'rascunho'
+        )) {
+            return res.status(403).json({ mensagem: 'Só podes editar os teus próprios rascunhos.' });
+        }
+
+        const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+        if (!['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'].includes(contentType)) {
+            return res.status(400).json({ mensagem: 'O vídeo deve ser MP4, WebM, OGG ou MOV.' });
+        }
+
+        const contentLength = Number(req.headers['content-length']);
+        if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES) {
+            return res.status(413).json({ mensagem: 'O vídeo não pode ultrapassar 200 MB.' });
+        }
+
+        const videoAnterior = ponto.video;
+        const videoUrl = await storeVideoStream(req, {
+            contentType,
+            filename: `ponto-${pontoId}-${Date.now()}`
+        });
+        ponto.video = videoUrl;
+
+        try {
+            await ponto.save();
+        } catch (error) {
+            deleteVideoAsset(ponto.video);
+            throw error;
+        }
+
+        eliminarImagem(videoAnterior);
+        deleteVideoAsset(videoAnterior);
+        return res.status(200).json({
+            mensagem: 'Vídeo do ponto de interesse guardado com sucesso!',
+            ponto
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+// Guardar um documento PDF associado ao ponto de interesse.
+const carregarDocumentoPonto = async (req, res, next) => {
+    let documentoUrl;
+    try {
+        const pontoId = req.params.id;
+        if (!mongoose.Types.ObjectId.isValid(pontoId)) {
+            return res.status(400).json({ mensagem: 'Identificador do ponto de interesse inválido.' });
+        }
+
+        const ponto = await PointOfInterest.findById(pontoId);
+        if (!ponto) {
+            return res.status(404).json({ mensagem: 'Ponto de interesse não encontrado.' });
+        }
+
+        if (req.utilizador.role === 'utilizador' && (
+            ponto.criadoPor?.toString() !== req.utilizador.id.toString() ||
+            ponto.estadoPublicacao !== 'rascunho'
+        )) {
+            return res.status(403).json({ mensagem: 'Só podes editar os teus próprios rascunhos.' });
+        }
+
+        const tipoConteudo = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+        if (tipoConteudo !== 'application/json') {
+            return res.status(415).json({ mensagem: 'Envia o documento PDF no formato esperado.' });
+        }
+
+        const tamanho = Number(req.headers['content-length']);
+        if (Number.isFinite(tamanho) && tamanho > Math.ceil(MAX_PDF_BYTES * 4 / 3) + 4096) {
+            return res.status(413).json({ mensagem: 'Cada PDF pode ter no máximo 7 MB.' });
+        }
+
+        const { base64pdf, nomeFicheiro } = req.body || {};
+        documentoUrl = await storePointPdf(base64pdf, nomeFicheiro);
+        ponto.documentos = [...new Set([...(ponto.documentos || []), documentoUrl])];
+
+        try {
+            await ponto.save();
+        } catch (error) {
+            await deletePointPdf(documentoUrl);
+            throw error;
+        }
+
+        return res.status(201).json({
+            mensagem: 'Documento PDF anexado ao ponto de interesse.',
+            documento: documentoUrl,
+            ponto
+        });
+    } catch (error) {
+        if (documentoUrl) await deletePointPdf(documentoUrl);
+        return next(error);
+    }
+};
+
+const enviarDocumentoPonto = (req, res, next, ponto) => {
+    const nomeFicheiro = req.params.filename;
+    if (!/^[A-Za-z0-9_-]+\.pdf$/i.test(nomeFicheiro || '')) {
+        return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+    }
+
+    const documento = `/documents/points/${nomeFicheiro}`;
+    if (!(ponto.documentos || []).includes(documento)) {
+        return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+    }
+
+    const caminho = path.join(__dirname, '..', 'documents', 'points', nomeFicheiro);
+    res.set('Cache-Control', 'private, no-store');
+    return res.sendFile(caminho, {
+        headers: {
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `inline; filename="${nomeFicheiro}"`
+        }
+    }, (error) => {
+        if (error && !res.headersSent) next(error);
+    });
+};
+
+// Visitantes só podem abrir PDFs associados a pontos publicados.
+const consultarDocumentoPontoPublicado = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        const ponto = await PointOfInterest.findOne({
+            _id: id,
+            estadoPublicacao: 'publicado'
+        });
+        if (!ponto) {
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        return enviarDocumentoPonto(req, res, next, ponto);
+    } catch (error) {
+        return next(error);
+    }
+};
+
+// Backoffice pode consultar documentos conforme o seu perfil e estado do rascunho.
+const consultarDocumentoPonto = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        const ponto = await PointOfInterest.findById(id);
+        if (!ponto) {
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        if (req.utilizador.role === 'utilizador' && (
+            ponto.criadoPor?.toString() !== req.utilizador.id.toString() ||
+            ponto.estadoPublicacao !== 'rascunho'
+        )) {
+            return res.status(403).json({ mensagem: 'Só podes consultar documentos dos teus próprios rascunhos.' });
+        }
+
+        return enviarDocumentoPonto(req, res, next, ponto);
+    } catch (error) {
+        return next(error);
     }
 };
 
@@ -517,6 +726,14 @@ const removerPonto = async (req, res, next) => {
         // Remover imagem associada, caso exista
         if (ponto.imagem) {
             eliminarImagem(ponto.imagem);
+        }
+        if (ponto.video) {
+            eliminarImagem(ponto.video);
+            deleteVideoAsset(ponto.video);
+        }
+
+        for (const documento of ponto.documentos || []) {
+            await deletePointPdf(documento);
         }
 
         await ponto.deleteOne();
@@ -661,7 +878,7 @@ const removerImagem = async (req, res, next) => {
 
 // Eliminar imagem do servidor
 const eliminarImagem = (caminhoImagem) => {
-    deleteImageAsset(caminhoImagem);
+    deleteImageFile(caminhoImagem);
     if (!caminhoImagem || !caminhoImagem.startsWith('images/points/')) {
         return;
     }
@@ -686,6 +903,10 @@ module.exports = {
     listarPontos,
     listarPontosPublicados,
     editarPonto,
+    carregarVideoPonto,
+    carregarDocumentoPonto,
+    consultarDocumentoPontoPublicado,
+    consultarDocumentoPonto,
     removerPonto,
     alterarEstado,
     alterarImagem,

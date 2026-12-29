@@ -1,8 +1,7 @@
 
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
-
-const connectDB = require('../config/db');
+const crypto = require('crypto');
 
 const Role = require('../models/Role');
 const User = require('../models/User');
@@ -12,10 +11,83 @@ const PointOfInterest = require('../models/PointOfInterest');
 const Percurso = require('../models/Percurso');
 const Challenge = require('../models/Challenge');
 const Product = require('../models/Product');
+const LayoutConfig = require('../models/LayoutConfig');
+const QRPointOfInterest = require('../models/QRPointOfInterest');
 const VisitorSession = require('../models/VisitorSession');
 const Satisfaction = require('../models/Satisfaction');
 const Order = require('../models/Order');
 const RouteCompletion = require('../models/RouteCompletion');
+const seedMuseuContent = require('./seedMuseuContent.json');
+
+const DEMO_DATABASE_NAME = 'museu-demo';
+const DEMO_PASSWORD = 'MuseuDemo2026!';
+const DEMO_ACCOUNTS = [
+    {
+        nome: 'Administrador de Demonstração',
+        username: 'admin-demo',
+        email: 'admin.demo@example.invalid',
+        role: 'administrador'
+    },
+    {
+        nome: 'Gestor de Demonstração',
+        username: 'gestor-demo',
+        email: 'gestor.demo@example.invalid',
+        role: 'gestor'
+    },
+    {
+        nome: 'Colaborador de Demonstração',
+        username: 'utilizador-demo',
+        email: 'utilizador.demo@example.invalid',
+        role: 'utilizador'
+    }
+];
+
+function validarDestinoDemonstracao(uri, argumentos = []) {
+    if (!argumentos.includes('--confirmar-base-local-demo')) {
+        throw new Error('Executa a seed apenas com --confirmar-base-local-demo.');
+    }
+    if (!uri) {
+        throw new Error('Define DEMO_MONGODB_URI para a base local museu-demo.');
+    }
+
+    let destino;
+    try {
+        destino = new URL(uri);
+    } catch {
+        throw new Error('DEMO_MONGODB_URI não é uma ligação MongoDB válida.');
+    }
+
+    const hostsLocais = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+    const nomeBase = decodeURIComponent(destino.pathname.replace(/^\//, ''));
+    if (
+        destino.protocol !== 'mongodb:' ||
+        !hostsLocais.has(destino.hostname) ||
+        nomeBase !== DEMO_DATABASE_NAME
+    ) {
+        throw new Error(`A seed só aceita a base local ${DEMO_DATABASE_NAME}.`);
+    }
+
+    return uri;
+}
+
+function validarConteudoMinimo() {
+    const minimos = {
+        museumconfigs: 1,
+        rooms: 3,
+        pointofinterests: 6,
+        percursos: 2,
+        challenges: 4,
+        products: 4
+    };
+    const insuficientes = Object.entries(minimos)
+        .filter(([colecao, minimo]) => (seedMuseuContent[colecao] || []).length < minimo)
+        .map(([colecao]) => colecao);
+
+    if (insuficientes.length) {
+        throw new Error(`O fixture de demonstração não cumpre os mínimos: ${insuficientes.join(', ')}.`);
+    }
+    return true;
+}
 
 // Perfis do sistema
 const roles = [
@@ -45,10 +117,16 @@ const roles = [
         permissoes: [
             'conteudos:criar',
             'conteudos:editar',
+            'pontos-interesse:criar',
+            'pontos-interesse:editar',
             'media:gerir',
-            'rotas:editar',
+            'percursos:criar',
+            'percursos:editar',
+            'desafios:criar',
             'desafios:editar',
-            'layouts:editar'
+            'layouts:criar',
+            'layouts:editar',
+            'mensagens:responder'
         ]
     }
 ];
@@ -67,7 +145,36 @@ const guardarRegisto = async (Modelo, campo, valor, dados) => {
     );
 };
 
-// Criar perfis e contas de demonstração
+// Atualizar ou criar conteúdos mantendo os IDs e relações do export do MongoDB.
+const guardarPorId = async (Modelo, dados, camposExtra = {}) => {
+    if (!mongoose.Types.ObjectId.isValid(dados._id)) {
+        throw new Error(`ID inválido nos dados de demonstração de ${Modelo.modelName}.`);
+    }
+
+    const { _id, ...campos } = dados;
+    return Modelo.findOneAndUpdate(
+        { _id: new mongoose.Types.ObjectId(_id) },
+        { $set: { ...campos, ...camposExtra } },
+        {
+            upsert: true,
+            new: true,
+            runValidators: true,
+            setDefaultsOnInsert: true
+        }
+    );
+};
+
+async function prepararContasDemonstracao(perfis) {
+    const password = await bcrypt.hash(DEMO_PASSWORD, 12);
+    return DEMO_ACCOUNTS.map(({ role, ...conta }) => ({
+        ...conta,
+        role: perfis[role]._id,
+        password,
+        estado: 'ativo'
+    }));
+}
+
+// Criar perfis e contas identificadas como demonstração.
 const criarContas = async () => {
     const perfis = {};
 
@@ -80,447 +187,280 @@ const criarContas = async () => {
         );
     }
 
-    const password = await bcrypt.hash('MuseuDemo2026!', 12);
-
-    const contas = [
-        {
-            nome: 'André Gonçalves',
-            username: 'admin',
-            email: 'admin@museu.pt',
-            role: perfis.administrador._id
-        },
-        {
-            nome: 'Gestor Demonstração',
-            username: 'gestor',
-            email: 'gestor@museu.pt',
-            role: perfis.gestor._id
-        },
-        {
-            nome: 'Utilizador Demonstração',
-            username: 'utilizador',
-            email: 'utilizador@museu.pt',
-            role: perfis.utilizador._id
-        }
-    ];
-
-    const utilizadores = {};
+    let administrador;
+    const contas = await prepararContasDemonstracao(perfis);
 
     for (const conta of contas) {
-        utilizadores[conta.role.toString()] = await guardarRegisto(
+        const utilizador = await guardarRegisto(
             User,
             'email',
             conta.email,
-            {
-                ...conta,
-                password,
-                estado: 'ativo'
-            }
+            conta
         );
+
+        if (conta.role.equals(perfis.administrador._id)) administrador = utilizador;
     }
 
-    const administrador = await User.findOne({
-        email: 'admin@museu.pt'
-    });
+    if (!administrador) {
+        throw new Error('O arquivo de demonstração não contém um utilizador administrador.');
+    }
 
-    console.log('Contas de demonstração criadas/atualizadas.');
+    console.log(`${contas.length} contas de demonstração criadas/atualizadas.`);
 
     return administrador;
 };
 
-// Criar configuração do museu
+// Aplicar os conteúdos exportados, sem perder imagens, vídeos ou referências.
 const criarMuseu = async () => {
+    const dados = seedMuseuContent.museumconfigs[0];
+    if (!dados) throw new Error('O export não contém a configuração do museu.');
+
+    const { _id, ...campos } = dados;
     const museu = await MuseumConfig.findOneAndUpdate(
         {},
-        {
-            $set: {
-                nome: 'Museu de Demonstração',
-                descricao: 'Um espaço dedicado à história, cultura e património.',
-                morada: 'Felgueiras, Portugal',
-                telefone: '255 000 000',
-                email: 'info@museu.pt',
-                website: 'https://www.museu.pt',
-                horario: 'Terça-feira a Domingo: 10:00 - 18:00',
-                precoEntrada: 0,
-                imagem: null
-            }
-        },
-        {
-            upsert: true,
-            new: true,
-            runValidators: true,
-            setDefaultsOnInsert: true
-        }
+        { $set: campos },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     );
-
-    console.log('Museu criado/atualizado.');
-
+    console.log('Configuração do museu atualizada.');
     return museu;
 };
 
-// Criar salas
-const criarSalas = async () => {
-    const dadosSalas = [
-        {
-            nome: 'Sala de Arqueologia',
-            descricao: 'Objetos e vestígios das primeiras comunidades.',
-            piso: 0,
-            estadoPublicacao: 'publicado'
-        },
-        {
-            nome: 'Sala de Arte e Cultura',
-            descricao: 'Peças artísticas e manifestações culturais.',
-            piso: 1,
-            estadoPublicacao: 'publicado'
-        },
-        {
-            nome: 'Sala de História',
-            descricao: 'Documentos e objetos que contam a história local.',
-            piso: 2,
-            estadoPublicacao: 'publicado'
-        }
-    ];
-
-    const salas = [];
-
-    for (const dados of dadosSalas) {
-        salas.push(
-            await guardarRegisto(Room, 'nome', dados.nome, dados)
-        );
-    }
-
-    console.log('3 salas criadas/atualizadas.');
-
+const criarSalas = async (administrador) => {
+    const salas = await Promise.all(seedMuseuContent.rooms.map((dados) =>
+        guardarPorId(Room, dados, { criadoPor: administrador._id })
+    ));
+    console.log(`${salas.length} salas criadas/atualizadas com as imagens do export.`);
     return salas;
 };
 
-// Criar pontos de interesse
-const criarPontos = async (salas, administrador) => {
-    const dadosPontos = [
-        {
-            titulo: 'Artefactos Pré-Históricos',
-            descricao: 'Ferramentas e objetos utilizados pelas primeiras comunidades humanas.',
-            categoria: 'Arqueologia',
-            sala: salas[0]._id
-        },
-        {
-            titulo: 'Cerâmica Antiga',
-            descricao: 'Peças de cerâmica utilizadas no quotidiano das comunidades antigas.',
-            categoria: 'Arqueologia',
-            sala: salas[0]._id
-        },
-        {
-            titulo: 'Pintura Tradicional',
-            descricao: 'Obras que representam tradições e costumes da região.',
-            categoria: 'Arte',
-            sala: salas[1]._id
-        },
-        {
-            titulo: 'Escultura Histórica',
-            descricao: 'Esculturas que representam diferentes períodos artísticos.',
-            categoria: 'Arte',
-            sala: salas[1]._id
-        },
-        {
-            titulo: 'Documentos Históricos',
-            descricao: 'Registos documentais que testemunham acontecimentos do passado.',
-            categoria: 'História',
-            sala: salas[2]._id
-        },
-        {
-            titulo: 'Objetos do Quotidiano',
-            descricao: 'Objetos utilizados pelas populações em diferentes épocas.',
-            categoria: 'História',
-            sala: salas[2]._id
-        }
-    ];
-
-    const pontos = [];
-
-    for (const dados of dadosPontos) {
-        pontos.push(
-            await guardarRegisto(
-                PointOfInterest,
-                'titulo',
-                dados.titulo,
-                {
-                    ...dados,
-                    imagem: null,
-                    documentos: [],
-                    video: null,
-                    criadoPor: administrador._id,
-                    estadoPublicacao: 'publicado'
-                }
-            )
-        );
-    }
-
-    console.log('6 pontos de interesse criados/atualizados.');
-
+const criarPontos = async (administrador) => {
+    const pontos = await Promise.all(seedMuseuContent.pointofinterests.map((dados) =>
+        guardarPorId(PointOfInterest, dados, { criadoPor: administrador._id })
+    ));
+    console.log(`${pontos.length} pontos criados/atualizados com imagens e media do export.`);
     return pontos;
 };
 
-// Criar percursos
-const criarPercursos = async (pontos, administrador) => {
-    const dadosPercursos = [
-        {
-            nome: 'Percurso Arqueológico',
-            descricao: 'Descubra os vestígios arqueológicos e as primeiras comunidades.',
-            duracaoEstimada: 30,
-            pontosInteresse: [
-                pontos[0]._id,
-                pontos[1]._id
-            ],
-            estadoPublicacao: 'publicado',
-            criadoPor: administrador._id
-        },
-        {
-            nome: 'Percurso Histórico e Cultural',
-            descricao: 'Explore a arte, a cultura e a história através das coleções.',
-            duracaoEstimada: 45,
-            pontosInteresse: [
-                pontos[2]._id,
-                pontos[3]._id,
-                pontos[4]._id,
-                pontos[5]._id
-            ],
-            estadoPublicacao: 'publicado',
-            criadoPor: administrador._id
-        }
-    ];
-
-    const percursos = [];
-
-    for (const dados of dadosPercursos) {
-        percursos.push(
-            await guardarRegisto(
-                Percurso,
-                'nome',
-                dados.nome,
-                dados
-            )
-        );
-    }
-
-    console.log('2 percursos criados/atualizados.');
-
+const criarPercursos = async (administrador) => {
+    const percursos = await Promise.all(seedMuseuContent.percursos.map((dados) =>
+        guardarPorId(Percurso, { ...dados, estadoPublicacao: 'publicado' }, { criadoPor: administrador._id })
+    ));
+    console.log(`${percursos.length} percursos criados/atualizados.`);
     return percursos;
 };
 
-// Criar desafios
-const criarDesafios = async (pontos, administrador) => {
-    const dadosDesafios = [
-        {
-            pergunta: 'Para que eram utilizados os artefactos pré-históricos?',
-            opcoes: [
-                'Para atividades do quotidiano',
-                'Para comunicação digital',
-                'Para transporte aéreo'
-            ],
-            respostaCorreta: 0,
-            pontos: 10,
-            pontoInteresse: pontos[0]._id
-        },
-        {
-            pergunta: 'Qual era uma das principais utilizações da cerâmica antiga?',
-            opcoes: [
-                'Armazenar alimentos e líquidos',
-                'Construir computadores',
-                'Produzir eletricidade'
-            ],
-            respostaCorreta: 0,
-            pontos: 10,
-            pontoInteresse: pontos[1]._id
-        },
-        {
-            pergunta: 'O que representa a pintura tradicional?',
-            opcoes: [
-                'Apenas acontecimentos futuros',
-                'Tradições e costumes',
-                'Instruções tecnológicas'
-            ],
-            respostaCorreta: 1,
-            pontos: 15,
-            pontoInteresse: pontos[2]._id
-        },
-        {
-            pergunta: 'Qual é a importância dos documentos históricos?',
-            opcoes: [
-                'Registar e testemunhar acontecimentos',
-                'Substituir todas as obras de arte',
-                'Criar objetos de cerâmica'
-            ],
-            respostaCorreta: 0,
-            pontos: 15,
-            pontoInteresse: pontos[4]._id
-        }
-    ];
-
-    for (const dados of dadosDesafios) {
-        await guardarRegisto(
-            Challenge,
-            'pergunta',
-            dados.pergunta,
-            {
-                ...dados,
-                criadoPor: administrador._id,
-                estadoPublicacao: 'publicado'
-            }
-        );
-    }
-
-    console.log('4 desafios criados/atualizados.');
+const criarDesafios = async (administrador) => {
+    const desafios = await Promise.all(seedMuseuContent.challenges.map((dados) =>
+        guardarPorId(Challenge, dados, { criadoPor: administrador._id })
+    ));
+    console.log(`${desafios.length} desafios criados/atualizados.`);
+    return desafios;
 };
 
-// Criar produtos
 const criarProdutos = async () => {
-    const dadosProdutos = [
-        {
-            nome: 'Postal do Museu',
-            descricao: 'Postal ilustrado com uma imagem do museu.',
-            preco: 2.50,
-            stock: 100,
-            imagem: null,
-            estadoPublicacao: 'publicado'
-        },
-        {
-            nome: 'Livro de História',
-            descricao: 'Livro sobre a história e o património da região.',
-            preco: 12.50,
-            stock: 30,
-            imagem: null,
-            estadoPublicacao: 'publicado'
-        },
-        {
-            nome: 'Caneca do Museu',
-            descricao: 'Caneca comemorativa com identificação do museu.',
-            preco: 7.50,
-            stock: 50,
-            imagem: null,
-            estadoPublicacao: 'publicado'
-        },
-        {
-            nome: 'Íman de Coleção',
-            descricao: 'Íman comemorativo para recordar a visita.',
-            preco: 3.50,
-            stock: 75,
-            imagem: null,
-            estadoPublicacao: 'publicado'
-        }
-    ];
-
-    const produtos = [];
-    for (const dados of dadosProdutos) {
-        produtos.push(await guardarRegisto(
-            Product,
-            'nome',
-            dados.nome,
-            dados
-        ));
-    }
-
-    console.log('4 produtos criados/atualizados.');
+    const produtos = await Promise.all(seedMuseuContent.products.map((dados) =>
+        guardarPorId(Product, dados)
+    ));
+    console.log(`${produtos.length} produtos criados/atualizados com categorias e imagens.`);
     return produtos;
 };
 
-// Criar atividade suficiente para demonstrar satisfação, encomendas e indicadores.
-const criarAtividadeDemonstracao = async (percursos, desafios, produtos) => {
+const criarLayouts = async (administrador, pontos) => {
+    const layoutsFonte = [...seedMuseuContent.layoutconfigs];
+    const pontosComLayout = new Set(layoutsFonte.map((layout) => String(layout.pontoInteresse)));
+    const modelos = ['imagem-destaque', 'imagem-texto'];
+
+    for (const [indice, ponto] of pontos.slice(0, 2).entries()) {
+        if (!pontosComLayout.has(String(ponto._id))) {
+            layoutsFonte.push({
+                pontoInteresse: ponto._id,
+                modelo: modelos[indice],
+                ordemSecoes: ['descricao', 'galeria', 'video', 'documentos'],
+                secoesAtivas: ['galeria'],
+                estadoPublicacao: 'publicado'
+            });
+        }
+    }
+
+    const layouts = await Promise.all(layoutsFonte.map((dados) => {
+        const { _id, ...campos } = dados;
+        return LayoutConfig.findOneAndUpdate(
+            { pontoInteresse: campos.pontoInteresse },
+            { $set: { ...campos, criadoPor: administrador._id } },
+            { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+        );
+    }));
+    console.log(`${layouts.length} layouts de demonstração criados/atualizados.`);
+    return layouts;
+};
+
+const criarQRCodes = async () => {
+    const qrs = await Promise.all(seedMuseuContent.qrpointofinterests.map((dados) =>
+        guardarPorId(QRPointOfInterest, dados)
+    ));
+    console.log(`${qrs.length} QR codes de pontos preservados.`);
+    return qrs;
+};
+
+const dataRelativa = (diasAtras) => new Date(Date.now() - diasAtras * 24 * 60 * 60 * 1000);
+
+async function criarAtividadeDemonstracao(percursos, produtos) {
     const sessoes = [];
-    for (let indice = 1; indice <= 5; indice += 1) {
-        sessoes.push(await guardarRegisto(VisitorSession, 'tokenHash', `demo-session-${indice}`, {
-            tokenHash: `demo-session-${indice}`,
-            ativa: true,
-            dataInicio: new Date(Date.now() - indice * 86400000),
-            ultimaAtividade: new Date(Date.now() - indice * 3600000),
-            expiresAt: new Date(Date.now() + 30 * 86400000)
-        }));
+    for (let indice = 0; indice < 14; indice += 1) {
+        const dataInicio = dataRelativa(13 - indice);
+        const tokenHash = crypto.createHash('sha256')
+            .update(`museu-demo-sessao-${indice + 1}`)
+            .digest('hex');
+        const sessao = await VisitorSession.findOneAndUpdate(
+            { tokenHash },
+            {
+                $setOnInsert: {
+                    tokenHash,
+                    ativa: false,
+                    dataInicio,
+                    ultimaAtividade: dataInicio,
+                    expiresAt: new Date(dataInicio.getTime() + 24 * 60 * 60 * 1000),
+                    dadosDemonstracao: true
+                }
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+        sessoes.push(sessao);
     }
 
     const avaliacoes = [
-        [5, 5, 'Visita muito clara e interessante.'],
-        [4, 5, 'Boa experiência para toda a família.'],
-        [5, 4, 'Os desafios tornaram a visita mais envolvente.']
+        [5, 5, 'Visita de demonstração: conteúdos claros e interessantes.'],
+        [4, 5, 'Visita de demonstração: percurso fácil de acompanhar.'],
+        [5, 4, 'Visita de demonstração: gostei dos desafios.'],
+        [4, 4, 'Visita de demonstração: experiência positiva.'],
+        [3, 4, 'Visita de demonstração: gostaria de mais conteúdos.'],
+        [5, 5, 'Visita de demonstração: experiência muito boa.']
     ];
-    for (let indice = 0; indice < avaliacoes.length; indice += 1) {
-        const [avaliacaoGeral, clarezaInformacao, comentario] = avaliacoes[indice];
-        await guardarRegisto(Satisfaction, 'sessaoVisitante', sessoes[indice]._id, {
-            sessaoVisitante: sessoes[indice]._id,
-            avaliacaoGeral,
-            clarezaInformacao,
-            comentario
-        });
+    for (const [indice, [avaliacaoGeral, clarezaInformacao, comentario]] of avaliacoes.entries()) {
+        await Satisfaction.findOneAndUpdate(
+            { sessaoVisitante: sessoes[indice]._id },
+            {
+                $setOnInsert: {
+                    sessaoVisitante: sessoes[indice]._id,
+                    avaliacaoGeral,
+                    clarezaInformacao,
+                    comentario,
+                    createdAt: sessoes[indice].dataInicio,
+                    updatedAt: sessoes[indice].dataInicio,
+                    dadosDemonstracao: true
+                }
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
     }
 
-    for (let indice = 0; indice < 3; indice += 1) {
-        const produto = produtos[indice];
-        await guardarRegisto(Order, 'sessaoVisitante', sessoes[indice]._id, {
-            sessaoVisitante: sessoes[indice]._id,
-            cliente: { nome: ['Joana Costa', 'Miguel Silva', 'Ana Matos'][indice], email: `demo${indice + 1}@museu.pt` },
-            produtos: [{ produto: produto._id, nome: produto.nome, precoUnitario: produto.preco, quantidade: 1, subtotal: produto.preco }],
-            total: produto.preco,
-            estado: ['pago', 'pronto', 'concluido'][indice],
-            pagamento: { tipo: 'simulado', referencia: `DEMO-${indice + 1}`, dataPagamento: new Date(Date.now() - (indice + 1) * 86400000) }
-        });
+    for (const [indice, percurso] of percursos.slice(0, 2).entries()) {
+        await RouteCompletion.findOneAndUpdate(
+            { sessaoVisitante: sessoes[indice + 6]._id, percurso: percurso._id },
+            {
+                $setOnInsert: {
+                    sessaoVisitante: sessoes[indice + 6]._id,
+                    percurso: percurso._id,
+                    pontosObtidos: 20 + indice * 5,
+                    dataConclusao: sessoes[indice + 6].dataInicio,
+                    createdAt: sessoes[indice + 6].dataInicio,
+                    updatedAt: sessoes[indice + 6].dataInicio,
+                    dadosDemonstracao: true
+                }
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
     }
 
-    for (let indice = 0; indice < 2; indice += 1) {
-        await guardarRegisto(RouteCompletion, 'sessaoVisitante', sessoes[indice]._id, {
-            sessaoVisitante: sessoes[indice]._id,
-            percurso: percursos[indice]._id,
-            pontosObtidos: 20 + indice * 10,
-            dataConclusao: new Date(Date.now() - (indice + 1) * 86400000)
-        });
+    const produto = produtos[0];
+    const estados = ['pago', 'em_preparacao', 'pronto', 'concluido'];
+    for (let indice = 0; indice < estados.length; indice += 1) {
+        const quantidade = indice + 1;
+        const dataCriacao = dataRelativa(9 - indice * 2);
+        const id = new mongoose.Types.ObjectId(`67f00000000000000000010${indice + 1}`);
+        await Order.findOneAndUpdate(
+            { _id: id },
+            {
+                $setOnInsert: {
+                    sessaoVisitante: sessoes[indice + 8]._id,
+                    cliente: {
+                        nome: `Visitante de Demonstração ${indice + 1}`,
+                        email: `visitante${indice + 1}@example.invalid`
+                    },
+                    produtos: [{
+                        produto: produto._id,
+                        nome: produto.nome,
+                        precoUnitario: produto.preco,
+                        quantidade,
+                        subtotal: produto.preco * quantidade
+                    }],
+                    total: produto.preco * quantidade,
+                    estado: estados[indice],
+                    pagamento: {
+                        tipo: 'simulado',
+                        referencia: `DEMO-${indice + 1}`,
+                        dataPagamento: dataCriacao
+                    },
+                    createdAt: dataCriacao,
+                    updatedAt: dataCriacao,
+                    dadosDemonstracao: true
+                }
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
     }
-    console.log('Atividade de demonstração criada/atualizada.');
-};
+
+    console.log('Atividade de demonstração: 14 visitas, 6 avaliações, 2 percursos concluídos e 4 encomendas.');
+}
 
 // Executar seed
 const seedDemo = async () => {
     try {
-        await connectDB();
+        validarConteudoMinimo();
+        const uri = validarDestinoDemonstracao(
+            process.env.DEMO_MONGODB_URI,
+            process.argv.slice(2)
+        );
+        await mongoose.connect(uri);
 
         console.log('\nA criar dados de demonstração...\n');
 
         const administrador = await criarContas();
 
         await criarMuseu();
-
-        const salas = await criarSalas();
-
-        const pontos = await criarPontos(
-            salas,
-            administrador
-        );
-
-        const percursos = await criarPercursos(
-            pontos,
-            administrador
-        );
-
-        await criarDesafios(
-            pontos,
-            administrador
-        );
-
+        await criarSalas(administrador);
+        const pontos = await criarPontos(administrador);
+        const percursos = await criarPercursos(administrador);
+        await criarDesafios(administrador);
         const produtos = await criarProdutos();
-        await criarAtividadeDemonstracao(percursos, [], produtos);
+        await criarLayouts(administrador, pontos);
+        await criarQRCodes();
+        await criarAtividadeDemonstracao(percursos, produtos);
 
         console.log('\n================================');
         console.log('DADOS DE DEMONSTRAÇÃO CRIADOS!');
         console.log('================================');
 
-        console.log('\nContas de acesso:');
-        console.log('Administrador: admin@museu.pt');
-        console.log('Gestor: gestor@museu.pt');
-        console.log('Utilizador: utilizador@museu.pt');
-        console.log('Palavra-passe: MuseuDemo2026!');
+        console.log('\nContas de demonstração: admin-demo, gestor-demo e utilizador-demo.');
+        console.log('Password de demonstração: consulte o README do backend.');
 
     } catch (error) {
         console.error('\nErro ao criar dados de demonstração:');
         console.error(error);
         process.exitCode = 1;
     } finally {
-        await mongoose.disconnect();
+        if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
     }
 };
 
-seedDemo();
+if (require.main === module) seedDemo();
+
+module.exports = {
+    DEMO_ACCOUNTS,
+    DEMO_DATABASE_NAME,
+    DEMO_PASSWORD,
+    prepararContasDemonstracao,
+    validarConteudoMinimo,
+    validarDestinoDemonstracao,
+    seedDemo
+};

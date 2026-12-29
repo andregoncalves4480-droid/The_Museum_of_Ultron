@@ -27,4 +27,43 @@ async function send(to, subject, text) {
     });
     return transporter.sendMail({ from: SMTP_FROM, to, subject, text, html: renderHtml(subject, text) });
 }
-module.exports = { send };
+
+async function notifyAccountStateChange(user) {
+    const messages = {
+        confirmacao_pendente: {
+            label: 'confirmação de email pendente',
+            message: 'A tua conta aguarda a confirmação do endereço de email.'
+        },
+        pendente: {
+            label: 'pendente de aprovação',
+            message: 'O endereço de email foi confirmado e o pedido aguarda aprovação da equipa.'
+        },
+        ativo: {
+            label: 'ativa',
+            message: 'A tua conta está ativa e já podes iniciar sessão.'
+        },
+        inativo: {
+            label: 'desativada',
+            message: 'O acesso à tua conta foi desativado.'
+        },
+        rejeitado: {
+            label: 'pedido rejeitado',
+            message: 'O pedido de criação da tua conta foi rejeitado.'
+        }
+    };
+    const estado = messages[user.estado];
+    if (!estado || !user.email) return false;
+
+    const subject = `Atualização do estado da conta: ${estado.label}`;
+    const text = `Olá ${user.nome || ''},\n\n${estado.message}\n\nSe não reconheces esta alteração, contacta a equipa do museu.`;
+
+    try {
+        await send(user.email, subject, text);
+        return true;
+    } catch (error) {
+        console.error('Não foi possível enviar a notificação do estado da conta:', error.message);
+        return false;
+    }
+}
+
+module.exports = { send, notifyAccountStateChange };

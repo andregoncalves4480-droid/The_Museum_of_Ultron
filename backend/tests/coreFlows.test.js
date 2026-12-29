@@ -8,10 +8,14 @@ const Challenge = require('../models/Challenge');
 const ChallengeAttempt = require('../models/ChallengeAttempt');
 const PointOfInterest = require('../models/PointOfInterest');
 const Product = require('../models/Product');
+const Order = require('../models/Order');
+const Room = require('../models/Room');
 const QRPointOfInterest = require('../models/QRPointOfInterest');
 const { login } = require('../controllers/authController');
 const { responderDesafio } = require('../controllers/challengeController');
 const { finalizarCompra } = require('../controllers/orderController');
+const { alterarEstadoEncomenda } = require('../controllers/orderController');
+const { listarSalas } = require('../controllers/roomController');
 const { consultarPontoQRPointOfInterest } = require('../controllers/qrPointOfInterestController');
 const verificarTipo = require('../middleware/roleMiddleware');
 
@@ -80,6 +84,49 @@ test('middleware de perfil bloqueia quem não tem a permissão necessária', () 
     assert.equal(continuou, false);
 });
 
+test('colaborador pode entrar na rota de edição, mas não na rota de publicação', () => {
+    let podeEditar = false;
+    let podePublicar = false;
+    const utilizador = { role: 'utilizador' };
+
+    verificarTipo('administrador', 'gestor', 'utilizador')(
+        { utilizador }, criarResposta(), () => { podeEditar = true; }
+    );
+    verificarTipo('administrador', 'gestor')(
+        { utilizador }, criarResposta(), () => { podePublicar = true; }
+    );
+
+    assert.equal(podeEditar, true);
+    assert.equal(podePublicar, false);
+});
+
+test('colaborador só lista salas publicadas e os próprios rascunhos', async (t) => {
+    let filtroSalas;
+    const consulta = {
+        sort() { return this; },
+        skip() { return this; },
+        limit: async () => []
+    };
+    t.mock.method(Room, 'find', (filtro) => {
+        filtroSalas = filtro;
+        return consulta;
+    });
+    t.mock.method(Room, 'countDocuments', async () => 0);
+
+    const resposta = criarResposta();
+    await listarSalas(
+        { query: {}, utilizador: { id, role: 'utilizador' } },
+        resposta,
+        (error) => { throw error; }
+    );
+
+    assert.deepEqual(filtroSalas.$or, [
+        { estadoPublicacao: 'publicado' },
+        { estadoPublicacao: 'rascunho', criadoPor: id }
+    ]);
+    assert.equal(Room.schema.path('estadoPublicacao').defaultValue, 'rascunho');
+});
+
 test('ponto em rascunho não é apresentado pela rota pública de QR', async (t) => {
     t.mock.method(QRPointOfInterest, 'findOne', () => ({
         populate: async () => ({
@@ -95,6 +142,22 @@ test('ponto em rascunho não é apresentado pela rota pública de QR', async (t)
 
     assert.equal(resposta.statusCode, 403);
     assert.match(resposta.body.mensagem, /ainda não está disponível/i);
+});
+
+test('ponto publicado é devolvido pela rota pública de QR', async (t) => {
+    const ponto = { _id: id, titulo: 'Ponto de demonstração', estadoPublicacao: 'publicado' };
+    t.mock.method(QRPointOfInterest, 'findOne', () => ({
+        populate: async () => ({ ponto })
+    }));
+
+    const resposta = criarResposta();
+    await consultarPontoQRPointOfInterest(
+        { params: { token: 'qr-token' } },
+        resposta
+    );
+
+    assert.equal(resposta.statusCode, 200);
+    assert.equal(resposta.body.ponto, ponto);
 });
 
 test('uma resposta repetida a um desafio não cria nova tentativa', async (t) => {
@@ -184,4 +247,57 @@ test('checkout reserva stock apenas quando a quantidade pedida está disponível
     assert.equal(filtroStock.$gte, 3);
     assert.equal(resposta.statusCode, 400);
     assert.match(resposta.body.mensagem, /stock insuficiente/i);
+});
+
+test('checkout válido calcula o preço no servidor e cria uma encomenda', async (t) => {
+    const produto = { _id: id, nome: 'Postal de demonstração', preco: 2.5 };
+    let dadosEncomenda;
+    t.mock.method(Product, 'findOneAndUpdate', async () => produto);
+    t.mock.method(Order, 'create', async (dados) => {
+        dadosEncomenda = dados;
+        return { ...dados, _id: 'encomenda-demo' };
+    });
+
+    const resposta = criarResposta();
+    await finalizarCompra(
+        {
+            body: {
+                nome: 'Visitante',
+                email: 'visitante@example.invalid',
+                produtos: [{ produto: id, quantidade: 2 }]
+            },
+            sessaoVisitante: { id },
+            app: { get: () => null }
+        },
+        resposta,
+        (error) => { throw error; }
+    );
+
+    assert.equal(resposta.statusCode, 201);
+    assert.equal(dadosEncomenda.total, 5);
+    assert.equal(dadosEncomenda.produtos[0].precoUnitario, 2.5);
+    assert.equal(dadosEncomenda.produtos[0].quantidade, 2);
+    assert.equal(dadosEncomenda.estado, 'pago');
+});
+
+test('encomenda em preparação pode passar a pronta', async (t) => {
+    const encomenda = {
+        _id: id,
+        sessaoVisitante: { toString: () => id },
+        estado: 'em_preparacao',
+        produtos: []
+    };
+    const atualizada = { ...encomenda, estado: 'pronto' };
+    t.mock.method(Order, 'findById', async () => encomenda);
+    t.mock.method(Order, 'findOneAndUpdate', async () => atualizada);
+
+    const resposta = criarResposta();
+    await alterarEstadoEncomenda(
+        { params: { id }, body: { estado: 'pronto' }, app: { get: () => null } },
+        resposta,
+        (error) => { throw error; }
+    );
+
+    assert.equal(resposta.statusCode, 200);
+    assert.equal(resposta.body.encomenda.estado, 'pronto');
 });

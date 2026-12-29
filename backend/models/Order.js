@@ -81,6 +81,11 @@ const orderSchema = new mongoose.Schema({
             type: Date,
             default: null
         }
+    },
+
+    dadosDemonstracao: {
+        type: Boolean,
+        default: false
     }
 
 }, {

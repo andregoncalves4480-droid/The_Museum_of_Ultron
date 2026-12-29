@@ -3,7 +3,7 @@ const MuseumConfig = require('../models/MuseumConfig');
 const uploads = require('../middleware/uploads');
 const fs = require('fs');
 const path = require('path');
-const deleteImageAsset = require('../utils/deleteImageAsset');
+const deleteImageFile = require('../utils/deleteImageFile');
 
 const CAMPOS_CONFIGURACAO = [
     'nome',
@@ -162,7 +162,7 @@ const atualizarConfiguracao = async (req, res, next) => {
             }
         }
         if (dados.imagem && configuracaoExistente?.imagem !== dados.imagem) {
-            deleteImageAsset(configuracaoExistente?.imagem);
+            deleteImageFile(configuracaoExistente?.imagem);
         }
 
         return res.status(200).json({

@@ -37,7 +37,7 @@ const userSchema = new mongoose.Schema({
 
     estado: {
         type: String,
-        enum: ['pendente', 'ativo', 'inativo', 'rejeitado'],
+        enum: ['confirmacao_pendente', 'pendente', 'ativo', 'inativo', 'rejeitado'],
         default: 'pendente'
     },
 
@@ -53,6 +53,8 @@ const userSchema = new mongoose.Schema({
     },
     passwordResetTokenHash: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
+    emailConfirmationTokenHash: { type: String, select: false },
+    emailConfirmationExpires: { type: Date, select: false },
     pendingEmail: { type: String, lowercase: true, trim: true },
     emailChangeTokenHash: { type: String, select: false },
     emailChangeExpires: { type: Date, select: false }

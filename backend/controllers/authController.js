@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 const RevokedToken = require('../models/RevokedToken');
 const crypto = require('crypto');
 const mail = require('../utils/mail');
-// Registar utilizador
+// Registar utilizador e confirmar a titularidade do email antes da aprovação.
 const register = async (req, res) => {
     try {
         const { nome, password } = req.body;
@@ -18,7 +18,6 @@ const register = async (req, res) => {
             : email.split('@')[0];
         const username = usernameRecebido.trim().toLowerCase();
 
-        // Validar campos
         if (
             typeof nome !== 'string' ||
             !nome.trim() ||
@@ -33,43 +32,76 @@ const register = async (req, res) => {
             });
         }
 
-        // Verificar se o email já existe
+        // Libertar um pedido não confirmado e expirado para permitir novo registo.
+        await User.deleteOne({
+            estado: 'confirmacao_pendente',
+            emailConfirmationTokenHash: { $exists: true },
+            emailConfirmationExpires: { $lte: new Date() },
+            $or: [{ email }, { username }]
+        });
+
         const utilizadorExiste = await User.findOne({
             $or: [{ email }, { username }]
         });
 
         if (utilizadorExiste) {
             return res.status(409).json({
-                mensagem: 'Este email já está registado.'
+                mensagem: 'Este email ou username já está registado.'
             });
         }
 
-        // Procurar o perfil padrão
-        const roleUtilizador = await Role.findOne({
-            nome: 'utilizador'
-        });
-
+        const roleUtilizador = await Role.findOne({ nome: 'utilizador' });
         if (!roleUtilizador) {
             return res.status(500).json({
                 mensagem: 'Perfil de utilizador não encontrado.'
             });
         }
 
-        // Encriptar palavra-passe
         const passwordHash = await bcrypt.hash(password, 10);
+        const tokenConfirmacao = crypto.randomBytes(32).toString('hex');
+        const tokenConfirmacaoHash = crypto
+            .createHash('sha256')
+            .update(tokenConfirmacao)
+            .digest('hex');
+        const expiracaoConfirmacao = new Date(Date.now() + 5 * 60 * 1000);
 
-        // Criar utilizador
         const novoUtilizador = await User.create({
-            nome,
+            nome: nome.trim(),
             username,
             email,
             password: passwordHash,
             role: roleUtilizador._id,
-            estado: 'pendente'
+            estado: 'confirmacao_pendente',
+            emailConfirmationTokenHash: tokenConfirmacaoHash,
+            emailConfirmationExpires: expiracaoConfirmacao
         });
 
-        res.status(201).json({
-            mensagem: 'Registo efetuado! Aguarda aprovação do administrador.',
+        const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173')
+            .split(',')[0]
+            .trim()
+            .replace(/\/$/, '');
+        const linkConfirmacao = `${frontendUrl}#confirm-registration?token=${tokenConfirmacao}`;
+
+        try {
+            await mail.send(
+                email,
+                'Confirma o teu endereço de email',
+                `Olá ${novoUtilizador.nome},\n\nPara confirmares que este endereço de email te pertence, abre este link nos próximos 5 minutos:\n${linkConfirmacao}\n\nDepois da confirmação, o teu pedido seguirá para aprovação da equipa.`
+            );
+        } catch (mailError) {
+            await User.deleteOne({
+                _id: novoUtilizador._id,
+                estado: 'confirmacao_pendente',
+                emailConfirmationTokenHash: tokenConfirmacaoHash
+            });
+            console.error('Erro SMTP ao confirmar email de registo:', mailError.message);
+            return res.status(503).json({
+                mensagem: 'Não foi possível enviar o email de confirmação. Verifica o endereço e tenta novamente.'
+            });
+        }
+
+        return res.status(201).json({
+            mensagem: 'Enviámos um email de confirmação. Confirma o endereço nos próximos 5 minutos para o pedido seguir para aprovação.',
             utilizador: {
                 id: novoUtilizador._id,
                 nome: novoUtilizador.nome,
@@ -79,14 +111,57 @@ const register = async (req, res) => {
                 estado: novoUtilizador.estado
             }
         });
-
     } catch (error) {
         console.error('Erro no registo:', error);
 
-        res.status(500).json({
+        if (error.code === 11000) {
+            return res.status(409).json({
+                mensagem: 'Este email ou username já está registado.'
+            });
+        }
+
+        return res.status(500).json({
             mensagem: 'Erro ao registar utilizador.'
         });
     }
+};
+
+const confirmRegistrationEmail = async (req, res) => {
+    const token = typeof req.body.token === 'string' ? req.body.token : '';
+    if (!token) {
+        return res.status(400).json({
+            mensagem: 'O link de confirmação é inválido.'
+        });
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const utilizador = await User.findOneAndUpdate(
+        {
+            estado: 'confirmacao_pendente',
+            emailConfirmationTokenHash: tokenHash,
+            emailConfirmationExpires: { $gt: new Date() }
+        },
+        {
+            $set: { estado: 'pendente' },
+            $unset: {
+                emailConfirmationTokenHash: 1,
+                emailConfirmationExpires: 1
+            }
+        },
+        { new: true, runValidators: true }
+    );
+
+    if (!utilizador) {
+        return res.status(400).json({
+            mensagem: 'O link de confirmação é inválido ou expirou. Pede um novo registo.'
+        });
+    }
+
+    await mail.notifyAccountStateChange(utilizador);
+
+    return res.status(200).json({
+        mensagem: 'Email confirmado. O pedido foi enviado para aprovação da equipa.'
+    });
 };
 
 // Iniciar sessão
@@ -131,8 +206,14 @@ const login = async (req, res) => {
 
         // Verificar estado da conta
         if (utilizador.estado !== 'ativo') {
+            const mensagensEstado = {
+                confirmacao_pendente: 'Confirma o endereço de email pelo link enviado. O link expira em 5 minutos.',
+                pendente: 'O email está confirmado e o pedido aguarda aprovação da equipa.',
+                rejeitado: 'O pedido de criação da conta foi rejeitado.',
+                inativo: 'Esta conta está desativada.'
+            };
             return res.status(403).json({
-                mensagem: 'A tua conta ainda não está ativa.'
+                mensagem: mensagensEstado[utilizador.estado] || 'A tua conta ainda não está ativa.'
             });
         }
 
@@ -245,4 +326,11 @@ const resetPassword = async (req, res) => {
     await user.save();
     return res.json({ mensagem: 'Palavra-passe atualizada. Já podes iniciar sessão.' });
 };
-module.exports = { register, login, logout, sendPasswordReset, resetPassword};
+module.exports = {
+    register,
+    confirmRegistrationEmail,
+    login,
+    logout,
+    sendPasswordReset,
+    resetPassword
+};

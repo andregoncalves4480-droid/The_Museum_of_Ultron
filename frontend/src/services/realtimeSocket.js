@@ -26,11 +26,13 @@ function getSocketClient() {
 async function createRealtimeSocket(token) {
   const io = await getSocketClient();
   const apiOrigin = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-  return io(apiOrigin || undefined, {
+  const options = {
     auth: { token },
     autoConnect: false,
     reconnection: true,
-  });
+  };
+  if (import.meta.env.DEV) options.transports = ["polling"];
+  return io(apiOrigin || undefined, options);
 }
 
 export { createRealtimeSocket };

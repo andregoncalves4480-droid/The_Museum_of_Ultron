@@ -31,7 +31,8 @@ mensagens chegam pelo evento Socket.IO `chat:message`, autenticado com o token
 de colaborador ou de visita. O visitante recebe apenas mensagens da sua
 sessão; a equipa recebe mensagens de visitantes no backoffice. As encomendas
 continuam a ser verificadas por REST a cada 15 segundos, incluindo o estado
-`pronto`.
+`pronto`. Em desenvolvimento, o Socket.IO usa HTTP long-polling pelo proxy do
+Vite; na build de produção mantém a negociação de transporte padrão.
 
 ## Verificação
 

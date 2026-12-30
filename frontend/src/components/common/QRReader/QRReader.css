@@ -1,8 +1,8 @@
 .qr-reader {
     display: grid;
+    width: min(100%, 420px);
     gap: 12px;
-    max-width: 420px;
-    margin: 18px 0;
+    margin: 18px auto;
 }
 
 .qr-reader video {
@@ -13,11 +13,13 @@
 .qr-photo {
     display: block;
     width: fit-content;
+    justify-self: center;
+    text-align: center;
     cursor: pointer;
 }
 
 .qr-photo input {
     display: block;
     max-width: 260px;
-    margin-top: 8px;
+    margin: 8px auto 0;
 }

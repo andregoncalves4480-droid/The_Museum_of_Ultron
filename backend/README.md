@@ -81,5 +81,3 @@ mongorestore --uri='mongodb://127.0.0.1:27017/museu-demo' --drop './backups/muse
 `--drop` substitui collections da base indicada; usa-o apenas numa base local
 descartável cuja substituição foi confirmada. Em MongoDB Atlas, não entregues
 um dump local como substituto da configuração e acesso documentados.
-
-Teste

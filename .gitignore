@@ -5,3 +5,19 @@
 node_modules/
 frontend/dist/
 .vscode/
+# Demo media referenced by data/seedMuseuContent.json
+backend/images/*/
+!backend/images/museum/
+!backend/images/museum/**
+!backend/images/rooms/
+!backend/images/rooms/**
+!backend/images/points/
+!backend/images/points/**
+!backend/images/products/
+!backend/images/products/**
+backend/images/profiles/
+backend/videos/*
+!backend/videos/
+!backend/videos/**
+# Other uploaded documents remain local unless deliberately packaged.
+backend/documents/

@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { Scanner } from "@yudiel/react-qr-scanner";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import "./QRReader.css";
+
+const CameraScanner = lazy(async () => {
+  const module = await import("@yudiel/react-qr-scanner");
+  return { default: module.Scanner };
+});
 
 function QRReader({ onRead }) {
   const [error, setError] = useState("");
@@ -39,26 +43,28 @@ function QRReader({ onRead }) {
   }
   return (
     <section className="qr-reader">
-      <Scanner
-        constraints={{ facingMode: "environment" }}
-        formats={["qr_code"]}
-        scanDelay={300}
-        onScan={(codes) => {
-          if (codes[0]?.rawValue && !hasRead.current) {
-            hasRead.current = true;
-            Promise.resolve(onRead(codes[0].rawValue))
-              .catch(() => {})
-              .finally(() => {
-                hasRead.current = false;
-              });
+      <Suspense fallback={<p className="muted">A iniciar o leitor de QR…</p>}>
+        <CameraScanner
+          constraints={{ facingMode: "environment" }}
+          formats={["qr_code"]}
+          scanDelay={300}
+          onScan={(codes) => {
+            if (codes[0]?.rawValue && !hasRead.current) {
+              hasRead.current = true;
+              Promise.resolve(onRead(codes[0].rawValue))
+                .catch(() => {})
+                .finally(() => {
+                  hasRead.current = false;
+                });
+            }
+          }}
+          onError={() =>
+            setError(
+              "Não foi possível aceder à câmara. Permite o acesso nas definições do navegador.",
+            )
           }
-        }}
-        onError={() =>
-          setError(
-            "Não foi possível aceder à câmara. Permite o acesso nas definições do navegador.",
-          )
-        }
-      />
+        />
+      </Suspense>
       <label className="secondary qr-photo">
         Tirar fotografia ou escolher imagem
         <input

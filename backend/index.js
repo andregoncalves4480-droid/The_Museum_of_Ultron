@@ -54,18 +54,17 @@ io.use(socketAuthMiddleware);
 
 // Gerir ligações Socket.IO
 io.on('connection', (socket) => {
-    const utilizador = socket.data.utilizador;
+    const identidade = socket.data.identidade;
+    if (identidade.tipo === 'visitante') {
+        socket.join(`visitante:${identidade.sessaoId}`);
+    } else {
+        socket.join('backoffice');
+    }
 
-    socket.join('backoffice');
-
-    console.log(
-        `Socket ligado: ${utilizador.nome} (${utilizador.role})`
-    );
+    console.log(`Socket ligado: ${identidade.tipo} ${identidade.id || identidade.sessaoId}`);
 
     socket.on('disconnect', () => {
-        console.log(
-            `Socket desligado: ${utilizador.nome}`
-        );
+        console.log(`Socket desligado: ${identidade.tipo} ${identidade.id || identidade.sessaoId}`);
     });
 });
 

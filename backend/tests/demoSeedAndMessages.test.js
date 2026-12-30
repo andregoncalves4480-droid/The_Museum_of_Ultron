@@ -89,16 +89,21 @@ test('o fixture cumpre os mínimos sem incluir contas exportadas', () => {
     assert.equal(seedMuseuContent.percursos.length >= 2, true);
 });
 
-test('mensagem de visitante é guardada sem emitir dados privados por Socket.IO global', async (t) => {
+test('mensagem do visitante é emitida apenas para a sala do backoffice', async (t) => {
     t.mock.method(VisitorMessage, 'create', async (dados) => ({ _id: 'msg-1', ...dados }));
-    let socketConsultado = false;
+    const eventos = [];
+    const io = {
+        to: (sala) => ({
+            emit: (evento, dados) => eventos.push({ sala, evento, dados })
+        })
+    };
     const resposta = criarResposta();
     await enviarMensagemVisitante(
         {
             body: { mensagem: 'Preciso de ajuda.' },
             sessaoVisitante: { id: sessionId },
             app: {
-                get: () => { socketConsultado = true; return null; }
+                get: () => io
             }
         },
         resposta,
@@ -107,18 +112,28 @@ test('mensagem de visitante é guardada sem emitir dados privados por Socket.IO 
 
     assert.equal(resposta.statusCode, 201);
     assert.equal(resposta.body.dados.mensagem, 'Preciso de ajuda.');
-    assert.equal(socketConsultado, false);
+    assert.equal(eventos.length, 1);
+    assert.equal(eventos[0].sala, 'backoffice');
+    assert.equal(eventos[0].evento, 'chat:message');
+    assert.equal(eventos[0].dados.sessaoId, sessionId);
+    assert.equal(eventos[0].dados.mensagem.remetente, 'visitante');
 });
 
-test('resposta da equipa é guardada para a sessão indicada', async (t) => {
+test('resposta da equipa é emitida para o backoffice e para a sessão correta', async (t) => {
     t.mock.method(VisitorSession, 'findById', async () => ({ _id: sessionId }));
     t.mock.method(VisitorMessage, 'create', async (dados) => ({ _id: 'msg-2', ...dados }));
+    const eventos = [];
+    const io = {
+        to: (sala) => ({
+            emit: (evento, dados) => eventos.push({ sala, evento, dados })
+        })
+    };
     const resposta = criarResposta();
     await responderVisitante(
         {
             params: { sessaoId: sessionId },
             body: { mensagem: 'A equipa está disponível.' },
-            app: { get: () => assert.fail('A notificação é consultada por REST.') }
+            app: { get: () => io }
         },
         resposta,
         (error) => { throw error; }
@@ -127,4 +142,9 @@ test('resposta da equipa é guardada para a sessão indicada', async (t) => {
     assert.equal(resposta.statusCode, 201);
     assert.equal(resposta.body.dados.sessaoVisitante, sessionId);
     assert.equal(resposta.body.dados.remetente, 'museu');
+    assert.deepEqual(eventos.map(({ sala, evento }) => ({ sala, evento })), [
+        { sala: 'backoffice', evento: 'chat:message' },
+        { sala: `visitante:${sessionId}`, evento: 'chat:message' }
+    ]);
+    assert.equal(eventos[1].dados.mensagem.mensagem, 'A equipa está disponível.');
 });

@@ -283,14 +283,16 @@ const listarProdutosPublicados = async (req, res, next) => {
 
         const ordenacao = obterOrdenacao(req.query, 'nome');
 
-        const [produtos, total] = await Promise.all([
+        const [produtos, total, categorias] = await Promise.all([
             Product.find(filtro)
                 .select('-__v')
                 .sort(ordenacao)
                 .skip(paginacao.salto)
                 .limit(paginacao.limite),
 
-            Product.countDocuments(filtro)
+            Product.countDocuments(filtro),
+
+            Product.distinct('categoria', { estadoPublicacao: 'publicado' })
         ]);
 
         return res.status(200).json({
@@ -299,6 +301,7 @@ const listarProdutosPublicados = async (req, res, next) => {
             pagina: paginacao.pagina,
             limite: paginacao.limite,
             totalPaginas: Math.ceil(total / paginacao.limite),
+            categorias: categorias.sort((a, b) => a.localeCompare(b, 'pt')),
             filtrosAplicados: {
                 pesquisa: req.query.pesquisa || null,
                 categoria: req.query.categoria || null,

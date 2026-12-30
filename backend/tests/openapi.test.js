@@ -63,3 +63,24 @@ test('a paginação descreve limites coerentes para os pedidos', () => {
     assert.equal(parametros.find((parameter) => parameter.name === 'pagina').minimum, 1);
     assert.equal(parametros.find((parameter) => parameter.name === 'limite').maximum, 100);
 });
+
+test('a loja documenta todos os filtros, a ordenação e as categorias devolvidas', () => {
+    const loja = api.paths['/products/publicados'].get;
+    const parametros = Object.fromEntries(loja.parameters.map((parameter) => [parameter.name, parameter]));
+
+    assert.equal(loja.security, undefined);
+    assert.equal(parametros.ordem.default, 'asc');
+    assert.deepEqual(parametros.ordenarPor.enum, ['nome', 'preco', 'data']);
+    assert.ok(parametros.pesquisa);
+    assert.ok(parametros.categoria);
+    assert.equal(parametros.precoMin.minimum, 0);
+    assert.equal(parametros.precoMax.minimum, 0);
+    assert.equal(loja.responses['200'].schema.$ref, '#/definitions/PublishedProductsResponse');
+    assert.equal(api.definitions.PublishedProductsResponse.properties.categorias.items.type, 'string');
+    assert.equal(api.definitions.PublishedProductsResponse.properties.produtos.items.properties.stock.type, 'integer');
+});
+
+test('as rotas de mensagens documentam os eventos Socket.IO com acesso limitado', () => {
+    assert.match(api.paths['/messages/visitante'].post.description, /Socket\.IO chat:message/);
+    assert.match(api.paths['/messages/conversas/{sessaoId}'].post.description, /sala privada da sessão/);
+});

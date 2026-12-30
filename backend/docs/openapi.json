@@ -436,6 +436,99 @@
           "mensagem": "Preciso de ajuda."
         }
       }
+    },
+    "PublishedProductsResponse": {
+      "type": "object",
+      "properties": {
+        "quantidade": {
+          "type": "integer",
+          "description": "Número de produtos devolvidos nesta página."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Número de produtos que correspondem aos filtros."
+        },
+        "pagina": {
+          "type": "integer"
+        },
+        "limite": {
+          "type": "integer"
+        },
+        "totalPaginas": {
+          "type": "integer"
+        },
+        "categorias": {
+          "type": "array",
+          "description": "Categorias de todos os produtos publicados, sem aplicar os filtros atuais.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "filtrosAplicados": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "produtos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "_id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "descricao": {
+                "type": "string"
+              },
+              "categoria": {
+                "type": "string"
+              },
+              "preco": {
+                "type": "number"
+              },
+              "stock": {
+                "type": "integer"
+              },
+              "imagem": {
+                "type": "string",
+                "xNullable": true,
+                "description": "Caminho relativo da imagem; pode ser null."
+              },
+              "estadoPublicacao": {
+                "type": "string",
+                "enum": [
+                  "publicado"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "example": {
+        "quantidade": 1,
+        "total": 1,
+        "pagina": 1,
+        "limite": 12,
+        "totalPaginas": 1,
+        "categorias": [
+          "arte",
+          "papelaria"
+        ],
+        "produtos": [
+          {
+            "_id": "507f1f77bcf86cd799439011",
+            "nome": "Postal do museu",
+            "descricao": "Postal ilustrado da coleção.",
+            "categoria": "papelaria",
+            "preco": 2.5,
+            "stock": 8,
+            "imagem": null,
+            "estadoPublicacao": "publicado"
+          }
+        ]
+      }
     }
   },
   "paths": {
@@ -6091,7 +6184,7 @@
           "Produtos"
         ],
         "summary": "Listar produtos publicados",
-        "description": "Lista produtos publicados para a loja do visitante.",
+        "description": "Lista produtos publicados para a loja do visitante. Permite pesquisar por nome e filtrar por categoria e intervalo de preços.",
         "produces": [
           "application/json"
         ],
@@ -6134,8 +6227,22 @@
               "asc",
               "desc"
             ],
-            "default": "desc",
-            "example": "desc"
+            "default": "asc",
+            "example": "asc"
+          },
+          {
+            "name": "ordenarPor",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "description": "Campo usado na ordenação.",
+            "enum": [
+              "nome",
+              "preco",
+              "data"
+            ],
+            "default": "nome",
+            "example": "preco"
           },
           {
             "name": "categoria",
@@ -6165,7 +6272,7 @@
           "200": {
             "description": "Operação concluída.",
             "schema": {
-              "$ref": "#/definitions/Resposta"
+              "$ref": "#/definitions/PublishedProductsResponse"
             }
           },
           "400": {
@@ -7539,7 +7646,7 @@
           "Mensagens"
         ],
         "summary": "Enviar mensagem do visitante para a equipa",
-        "description": "Guarda uma mensagem da sessão anónima. A notificação ao backoffice é feita por consulta REST; o texto da mensagem não é enviado em eventos Socket.IO globais.",
+        "description": "Guarda uma mensagem da sessão anónima e emite o evento Socket.IO chat:message apenas para a sala autenticada do backoffice. O histórico continua disponível pela API REST.",
         "produces": [
           "application/json"
         ],
@@ -7888,7 +7995,7 @@
           "Mensagens"
         ],
         "summary": "Responder ao visitante",
-        "description": "Guarda uma resposta para a sessão de visitante indicada. A notificação ao visitante é feita por consulta REST autenticada com o token dessa sessão.",
+        "description": "Guarda a resposta da equipa e emite o evento Socket.IO chat:message para o backoffice e para a sala privada da sessão de visitante indicada.",
         "produces": [
           "application/json"
         ],

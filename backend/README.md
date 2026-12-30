@@ -6,7 +6,10 @@ API Node.js, Express e MongoDB organizada por modelos, controladores e rotas.
 
 1. Instale e inicie o MongoDB local, ou configure `MONGODB_URI` para a base que o backend deve usar.
 2. Crie `backend/.env` com `JWT_SECRET` (segredo aleatório), `JWT_EXPIRES_IN`
-   (por exemplo `1d`) e, opcionalmente, `PORT` e `MONGODB_URI`.
+   (por exemplo `1d`), `MONGODB_URI` e, opcionalmente, `PORT` e `FRONTEND_URL`.
+   `FRONTEND_URL` aceita uma origem ou uma lista separada por vírgulas. Para
+   notificações de conta por email, configure também `SMTP_HOST`, `SMTP_PORT`,
+   `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`.
 3. Na pasta `backend`, execute `npm install` e `npm start`.
 4. Para preparar uma base local dedicada, execute:
    `DEMO_MONGODB_URI='mongodb://127.0.0.1:27017/museu-demo' node data/seedDemo.js --confirmar-base-local-demo`.
@@ -29,7 +32,34 @@ e os documentos PDF dos pontos sob `backend/documents/`.
 
 - Swagger UI interativo: `http://localhost:3000/api-docs`
 - Documento Swagger 2.0: `http://localhost:3000/api-docs/openapi.json`
-- Testes automatizados: `npm test`
+- Testes automatizados: `npm test` (Node.js Test Runner; não precisam de uma
+  ligação à base de dados externa).
+
+### Loja pública
+
+`GET /api/products/publicados` devolve apenas produtos publicados. Aceita
+`pagina`, `limite` (1–100), `pesquisa` (nome), `categoria`, `precoMin`,
+`precoMax`, `ordenarPor` (`nome`, `preco` ou `data`) e `ordem` (`asc` ou
+`desc`). A resposta inclui os produtos da página, total de resultados,
+`totalPaginas` e as categorias disponíveis para preencher o filtro.
+
+### Chat em tempo real
+
+O chat mantém o histórico na API REST (`/api/messages/...`) e transmite novas
+mensagens por Socket.IO através do evento `chat:message`. O cliente envia o
+token existente no campo `auth.token` durante o handshake. O servidor valida
+JWTs de colaboradores ativos com perfil `administrador`, `gestor` ou
+`utilizador`, e tokens de visita ativos e não expirados. Cada visitante entra
+apenas na sala privada da sua sessão; os colaboradores entram na sala do
+backoffice. O servidor define as salas e o cliente não pode escolher nem
+subscrever salas. O evento contém o identificador da sessão e a mensagem, sem
+expor o token.
+
+Em desenvolvimento, o Vite encaminha `/socket.io` para `localhost:3000`. Se
+o frontend e a API estiverem em origens diferentes, defina `VITE_API_URL` no
+frontend para a origem base da API e `FRONTEND_URL` no backend para a origem do
+frontend. O cliente browser é servido pelo próprio Socket.IO em
+`/socket.io/socket.io.js`.
 
 ## Backup da base de dados
 

@@ -4,6 +4,27 @@ const mongoose = require('mongoose');
 const VisitorMessage = require('../models/VisitorMessage');
 const VisitorSession = require('../models/VisitorSession');
 
+const emitirMensagemEmTempoReal = (req, sessaoId, mensagem) => {
+    const io = req.app?.get('io');
+    if (!io) return;
+
+    const mensagemPublica = {
+        _id: mensagem._id.toString(),
+        remetente: mensagem.remetente,
+        mensagem: mensagem.mensagem,
+        createdAt: mensagem.createdAt
+    };
+    const evento = {
+        sessaoId: sessaoId.toString(),
+        mensagem: mensagemPublica
+    };
+
+    io.to('backoffice').emit('chat:message', evento);
+    if (mensagem.remetente === 'museu') {
+        io.to(`visitante:${sessaoId}`).emit('chat:message', evento);
+    }
+};
+
 // Validar e preparar paginação
 const obterPaginacao = (query) => {
     const pagina = query.pagina === undefined ? 1 : Number(query.pagina);
@@ -122,6 +143,7 @@ const enviarMensagemVisitante = async (req, res, next) => {
             remetente: 'visitante',
             mensagem: mensagem.trim()
         });
+        emitirMensagemEmTempoReal(req, req.sessaoVisitante.id, novaMensagem);
 
         return res.status(201).json({
             mensagem: 'Mensagem enviada com sucesso!',
@@ -376,6 +398,7 @@ const responderVisitante = async (req, res, next) => {
             remetente: 'museu',
             mensagem: mensagem.trim()
         });
+        emitirMensagemEmTempoReal(req, sessaoId, novaMensagem);
 
         return res.status(201).json({
             mensagem: 'Resposta enviada com sucesso!',

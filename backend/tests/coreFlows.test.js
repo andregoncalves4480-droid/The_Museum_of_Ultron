@@ -17,6 +17,7 @@ const { finalizarCompra } = require('../controllers/orderController');
 const { alterarEstadoEncomenda } = require('../controllers/orderController');
 const { listarSalas } = require('../controllers/roomController');
 const { consultarPontoQRPointOfInterest } = require('../controllers/qrPointOfInterestController');
+const { listarProdutosPublicados } = require('../controllers/productController');
 const verificarTipo = require('../middleware/roleMiddleware');
 
 const id = '507f1f77bcf86cd799439011';
@@ -158,6 +159,82 @@ test('ponto publicado é devolvido pela rota pública de QR', async (t) => {
 
     assert.equal(resposta.statusCode, 200);
     assert.equal(resposta.body.ponto, ponto);
+});
+
+test('a loja pública aplica pesquisa, categoria, preço, ordenação e paginação', async (t) => {
+    let filtroProdutos;
+    let filtroContagem;
+    let campoCategorias;
+    let filtroCategorias;
+    let ordenacao;
+    let salto;
+    let limite;
+    const produtos = [{ _id: id, nome: 'Postal especial', preco: 4.5 }];
+    const consulta = {
+        select() { return this; },
+        sort(valor) { ordenacao = valor; return this; },
+        skip(valor) { salto = valor; return this; },
+        limit(valor) { limite = valor; return Promise.resolve(produtos); }
+    };
+
+    t.mock.method(Product, 'find', (filtro) => {
+        filtroProdutos = filtro;
+        return consulta;
+    });
+    t.mock.method(Product, 'countDocuments', async (filtro) => {
+        filtroContagem = filtro;
+        return 13;
+    });
+    t.mock.method(Product, 'distinct', async (campo, filtro) => {
+        campoCategorias = campo;
+        filtroCategorias = filtro;
+        return ['papelaria', 'arte'];
+    });
+
+    const resposta = criarResposta();
+    await listarProdutosPublicados({
+        query: {
+            pagina: '2',
+            limite: '12',
+            pesquisa: 'Postal + especial',
+            categoria: ' Arte ',
+            precoMin: '2',
+            precoMax: '10',
+            ordenarPor: 'preco',
+            ordem: 'desc'
+        }
+    }, resposta, (error) => { throw error; });
+
+    assert.equal(filtroProdutos.estadoPublicacao, 'publicado');
+    assert.equal(filtroProdutos.categoria, 'arte');
+    assert.equal(filtroProdutos.nome.$regex, 'Postal \\+ especial');
+    assert.equal(filtroProdutos.nome.$options, 'i');
+    assert.deepEqual(filtroProdutos.preco, { $gte: 2, $lte: 10 });
+    assert.deepEqual(filtroContagem, filtroProdutos);
+    assert.equal(campoCategorias, 'categoria');
+    assert.deepEqual(filtroCategorias, { estadoPublicacao: 'publicado' });
+    assert.deepEqual(ordenacao, { preco: -1 });
+    assert.equal(salto, 12);
+    assert.equal(limite, 12);
+    assert.equal(resposta.body.total, 13);
+    assert.equal(resposta.body.totalPaginas, 2);
+    assert.deepEqual(resposta.body.categorias, ['arte', 'papelaria']);
+    assert.deepEqual(resposta.body.produtos, produtos);
+});
+
+test('a loja pública rejeita um preço mínimo superior ao máximo', async (t) => {
+    let consultaExecutada = false;
+    t.mock.method(Product, 'find', () => {
+        consultaExecutada = true;
+        return [];
+    });
+
+    const resposta = criarResposta();
+    await listarProdutosPublicados({ query: { precoMin: '10', precoMax: '2' } }, resposta);
+
+    assert.equal(resposta.statusCode, 400);
+    assert.match(resposta.body.mensagem, /mínimo não pode ser superior/i);
+    assert.equal(consultaExecutada, false);
 });
 
 test('uma resposta repetida a um desafio não cria nova tentativa', async (t) => {

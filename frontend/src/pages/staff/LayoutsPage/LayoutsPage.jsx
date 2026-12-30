@@ -86,7 +86,10 @@ export function LayoutsPage({ resource, token, role, notify }) {
   const previewLayout = form
     ? {
         modelo: form.modelo || "imagem-destaque",
-        ordemSecoes: parseLayoutSections(form.ordemSecoes, LAYOUT_SECTION_ORDER),
+        ordemSecoes: parseLayoutSections(
+          form.ordemSecoes,
+          LAYOUT_SECTION_ORDER,
+        ),
         secoesAtivas: parseLayoutSections(form.secoesAtivas, []),
       }
     : null;
@@ -576,9 +579,11 @@ export function LayoutsPage({ resource, token, role, notify }) {
                         Abrir vídeo
                       </a>
                     ) : key === "modelo" ? (
-                      getValue(row, key) === "imagem-texto"
-                        ? "Imagem e texto lado a lado"
-                        : "Imagem em destaque"
+                      getValue(row, key) === "imagem-texto" ? (
+                        "Imagem e texto lado a lado"
+                      ) : (
+                        "Imagem em destaque"
+                      )
                     ) : (
                       String(getValue(row, key) ?? "—")
                     )}
@@ -896,7 +901,9 @@ export function LayoutsPage({ resource, token, role, notify }) {
 function normalizarOrdemLayout(value) {
   const requested = Array.isArray(value)
     ? value
-    : String(value || "").split(",").map((item) => item.trim());
+    : String(value || "")
+        .split(",")
+        .map((item) => item.trim());
   const valid = requested.filter(
     (section, index) =>
       LAYOUT_SECTION_ORDER.includes(section) &&
@@ -951,8 +958,8 @@ function LayoutBuilder({ form, setForm, points }) {
   return (
     <div className="layout-builder">
       <p className="layout-builder-intro">
-        Escolhe o ponto, decide o que aparece e organiza a ordem com as setas.
-        A pré-visualização mostra o resultado antes de guardares.
+        Escolhe o ponto, decide o que aparece e organiza a ordem com as setas. A
+        pré-visualização mostra o resultado antes de guardares.
       </p>
 
       <label className="layout-point-picker">
@@ -1035,7 +1042,10 @@ function LayoutBuilder({ form, setForm, points }) {
         <div className="layout-builder-panel-heading">
           <div>
             <h3>2. Escolhe as secções</h3>
-            <p>A descrição está sempre visível. As outras só aparecem se forem ativadas e tiverem conteúdo.</p>
+            <p>
+              A descrição está sempre visível. As outras só aparecem se forem
+              ativadas e tiverem conteúdo.
+            </p>
           </div>
         </div>
         <div className="layout-section-options">

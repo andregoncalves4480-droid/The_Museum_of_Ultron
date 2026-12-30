@@ -57,17 +57,22 @@ function MessagesPage({ token }) {
     [loadConversations, token],
   );
   useEffect(() => {
-    let active = true;
-    let timer;
-    const refresh = async () => {
-      await loadConversations();
-      if (selectedRef.current) await refreshConversation(selectedRef.current);
-      if (active) timer = window.setTimeout(refresh, 10000);
-    };
-    refresh();
+    const timer = window.setTimeout(loadConversations, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadConversations]);
+  useEffect(() => {
+    function handleRealtimeMessage(event) {
+      const { sessaoId } = event.detail || {};
+      if (!sessaoId) return;
+      loadConversations();
+      if (selectedRef.current === sessaoId) {
+        const fromVisitor = event.detail.mensagem?.remetente === "visitante";
+        refreshConversation(sessaoId, fromVisitor);
+      }
+    }
+    window.addEventListener("museum:chat-message", handleRealtimeMessage);
     return () => {
-      active = false;
-      window.clearTimeout(timer);
+      window.removeEventListener("museum:chat-message", handleRealtimeMessage);
     };
   }, [loadConversations, refreshConversation]);
   useEffect(() => {

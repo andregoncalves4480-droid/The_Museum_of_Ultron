@@ -2,9 +2,11 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api } from "./services/api";
 import {
   createNotificationTracker,
-  updateStaffNotifications,
-  updateVisitorNotifications,
+  getChatNotification,
+  updateStaffOrderNotifications,
+  updateVisitorOrderNotifications,
 } from "./services/notificationTracker.mjs";
+import { createRealtimeSocket } from "./services/realtimeSocket";
 import { navigation, navigationGroups, resources } from "./config/resources";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ThemeContext } from "./context/theme";
@@ -249,7 +251,53 @@ function MuseumApp() {
 
   useEffect(() => {
     const role = user?.role;
-    const isStaff = token && ["administrador", "gestor", "utilizador"].includes(role);
+    const isStaff = Boolean(
+      token && ["administrador", "gestor", "utilizador"].includes(role),
+    );
+    const sessionToken = isStaff ? token : visitorToken;
+    if (!sessionToken || (!isStaff && !visitorSessionChecked)) return undefined;
+
+    let active = true;
+    let socket;
+    createRealtimeSocket(sessionToken)
+      .then((connectedSocket) => {
+        if (!active) {
+          connectedSocket.disconnect();
+          return;
+        }
+        socket = connectedSocket;
+        socket.on("chat:message", (payload) => {
+          window.dispatchEvent(
+            new CustomEvent("museum:chat-message", {
+              detail: { ...payload, visitorClient: !isStaff },
+            }),
+          );
+          const notification = getChatNotification(
+            isStaff ? "staff" : "visitor",
+            payload?.mensagem?.remetente,
+          );
+          if (!notification) return;
+          setNotice(notification.text);
+          setNoticeTarget(() => () => {
+            window.history.pushState(null, "", `#${notification.target}`);
+            setScreen(notification.target);
+          });
+        });
+        socket.connect();
+      })
+      .catch((error) => {
+        if (active) console.error("Não foi possível ligar o chat em tempo real:", error);
+      });
+
+    return () => {
+      active = false;
+      socket?.disconnect();
+    };
+  }, [token, visitorToken, visitorSessionChecked, user?.role]);
+
+  useEffect(() => {
+    const role = user?.role;
+    const isStaff = Boolean(token && ["administrador", "gestor"].includes(role));
     const isVisitor = !token && visitorToken && visitorSessionChecked;
     if (!isStaff && !isVisitor) return undefined;
 
@@ -258,74 +306,35 @@ function MuseumApp() {
     let failureShown = false;
     const tracker = createNotificationTracker();
 
-    function openScreen(next) {
-      window.history.pushState(null, "", `#${next}`);
-      setScreen(next);
-    }
-
-    async function checkNotifications() {
+    async function checkOrderNotifications() {
       if (checking) return;
       checking = true;
       try {
-        let notifications;
-        if (isStaff) {
-          const canSeeOrders = ["administrador", "gestor"].includes(role);
-          const [conversationResult, orderResult] = await Promise.allSettled([
-            api("/messages/conversas?pagina=1&limite=50", { token }),
-            canSeeOrders
-              ? api("/orders?pagina=1&limite=10", { token })
-              : Promise.resolve({ encomendas: [] }),
-          ]);
-          if (conversationResult.status === "rejected")
-            throw conversationResult.reason;
-          const conversationData = conversationResult.value;
-          const orders = orderResult.status === "fulfilled"
-            ? orderResult.value.encomendas || []
-            : undefined;
-          notifications = updateStaffNotifications(
-            { conversations: conversationData.conversas || [], orders },
-            tracker,
-          );
-        } else {
-          const [messageData, orderData] = await Promise.all([
-            api("/messages/visitante?pagina=1&limite=50", { token: visitorToken }),
-            api("/orders/minhas?pagina=1&limite=50", { token: visitorToken }),
-          ]);
-          notifications = updateVisitorNotifications(
-            {
-              messages: messageData.mensagens || [],
-              orders: orderData.encomendas || [],
-            },
-            tracker,
-          );
-        }
-
+        const data = isStaff
+          ? await api("/orders?pagina=1&limite=10", { token })
+          : await api("/orders/minhas?pagina=1&limite=50", { token: visitorToken });
+        const notifications = isStaff
+          ? updateStaffOrderNotifications({ orders: data.encomendas || [] }, tracker)
+          : updateVisitorOrderNotifications({ orders: data.encomendas || [] }, tracker);
         failureShown = false;
-        const kinds = new Set(notifications.map((notification) => notification.tipo));
-        if (kinds.has("mensagem") && kinds.has("encomenda")) {
-          setNotice("Chegou uma nova mensagem de visitante e foi recebida uma nova encomenda.");
-          setNoticeTarget(() => () => openScreen("messages"));
-        } else if (kinds.has("resposta") && kinds.has("encomenda_pronta")) {
-          setNotice("A equipa respondeu à sua mensagem e a encomenda está pronta para levantamento.");
-          setNoticeTarget(() => () => openScreen("guide-chat"));
-        } else if (kinds.has("mensagem")) {
-          setNotice("Chegou uma nova mensagem de visitante.");
-          setNoticeTarget(() => () => openScreen("messages"));
-        } else if (kinds.has("encomenda")) {
+        if (notifications.some((item) => item.tipo === "encomenda")) {
           setNotice("Foi recebida uma nova encomenda.");
-          setNoticeTarget(() => () => openScreen("orders"));
-        } else if (kinds.has("resposta")) {
-          setNotice("A equipa do museu respondeu à sua mensagem.");
-          setNoticeTarget(() => () => openScreen("guide-chat"));
-        } else if (kinds.has("encomenda_pronta")) {
+          setNoticeTarget(() => () => {
+            window.history.pushState(null, "", "#orders");
+            setScreen("orders");
+          });
+        } else if (notifications.some((item) => item.tipo === "encomenda_pronta")) {
           setNotice("A sua encomenda está pronta para levantamento.");
-          setNoticeTarget(() => () => openScreen("guide-orders"));
+          setNoticeTarget(() => () => {
+            window.history.pushState(null, "", "#guide-orders");
+            setScreen("guide-orders");
+          });
         }
       } catch (error) {
         if (isVisitor && error.status === 401) {
           invalidateVisitorSession(visitorToken);
         } else if (active && !failureShown) {
-          setNotice(`Não foi possível verificar notificações: ${error.message}`);
+          setNotice(`Não foi possível verificar encomendas: ${error.message}`);
           failureShown = true;
         }
       } finally {
@@ -333,9 +342,8 @@ function MuseumApp() {
       }
     }
 
-    checkNotifications();
-    const timer = window.setInterval(checkNotifications, 15000);
-
+    checkOrderNotifications();
+    const timer = window.setInterval(checkOrderNotifications, 15000);
     return () => {
       active = false;
       window.clearInterval(timer);

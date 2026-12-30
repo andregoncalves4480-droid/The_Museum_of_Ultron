@@ -2,119 +2,53 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createNotificationTracker,
-  updateStaffNotifications,
-  updateVisitorNotifications,
+  getChatNotification,
+  updateStaffOrderNotifications,
+  updateVisitorOrderNotifications,
 } from "../src/services/notificationTracker.mjs";
 
-test("o backoffice ignora o estado inicial e avisa de mensagens e encomendas novas", () => {
+test("o backoffice ignora encomendas existentes e avisa quando chega uma nova", () => {
   const tracker = createNotificationTracker();
-  const primeiraConsulta = {
-    conversations: [
-      {
-        _id: "sessao-1",
-        remetenteUltimaMensagem: "visitante",
-        mensagensNaoLidas: 1,
-        dataUltimaMensagem: "2026-12-01T10:00:00.000Z",
-        ultimaMensagem: "conteúdo privado que não deve ir para o toast",
-      },
-    ],
-    orders: [{ _id: "encomenda-1", estado: "pago" }],
-  };
+  const existing = [{ _id: "order-1", estado: "pago" }];
 
-  assert.deepEqual(updateStaffNotifications(primeiraConsulta, tracker), []);
-
-  const notificacoes = updateStaffNotifications(
-    {
-      conversations: [
-        {
-          ...primeiraConsulta.conversations[0],
-          dataUltimaMensagem: "2026-12-01T10:15:00.000Z",
-        },
-      ],
-      orders: [
-        ...primeiraConsulta.orders,
-        { _id: "encomenda-2", estado: "pago" },
-      ],
-    },
-    tracker,
-  );
-
-  assert.deepEqual(notificacoes, [
-    { tipo: "mensagem", sessaoId: "sessao-1" },
-    { tipo: "encomenda", encomendaId: "encomenda-2" },
-  ]);
-  assert.equal(JSON.stringify(notificacoes).includes("conteúdo privado"), false);
+  assert.deepEqual(updateStaffOrderNotifications({ orders: existing }, tracker), []);
+  assert.deepEqual(updateStaffOrderNotifications({ orders: existing }, tracker), []);
   assert.deepEqual(
-    updateStaffNotifications(
-      {
-        conversations: [
-          {
-            ...primeiraConsulta.conversations[0],
-            dataUltimaMensagem: "2026-12-01T10:15:00.000Z",
-          },
-        ],
-        orders: [
-          ...primeiraConsulta.orders,
-          { _id: "encomenda-2", estado: "pago" },
-        ],
-      },
-      tracker,
-    ),
+    updateStaffOrderNotifications({ orders: [...existing, { _id: "order-2" }] }, tracker),
+    [{ tipo: "encomenda" }],
+  );
+});
+
+test("o visitante é avisado quando uma encomenda passa a pronta", () => {
+  const tracker = createNotificationTracker();
+  updateVisitorOrderNotifications({ orders: [{ _id: "order-1", estado: "em_preparacao" }] }, tracker);
+
+  assert.deepEqual(
+    updateVisitorOrderNotifications({ orders: [{ _id: "order-1", estado: "pronto" }] }, tracker),
+    [{ tipo: "encomenda_pronta" }],
+  );
+  assert.deepEqual(
+    updateVisitorOrderNotifications({ orders: [{ _id: "order-1", estado: "pronto" }] }, tracker),
     [],
   );
 });
 
-test("o visitante recebe aviso de resposta e quando a encomenda passa a pronta", () => {
-  const tracker = createNotificationTracker();
-  const respostaInicial = { _id: "mensagem-1", remetente: "museu" };
-  assert.deepEqual(
-    updateVisitorNotifications(
-      {
-        messages: [respostaInicial],
-        orders: [{ _id: "encomenda-1", estado: "em_preparacao" }],
-      },
-      tracker,
-    ),
-    [],
-  );
-
-  assert.deepEqual(
-    updateVisitorNotifications(
-      {
-        messages: [
-          respostaInicial,
-          { _id: "mensagem-2", remetente: "museu" },
-        ],
-        orders: [{ _id: "encomenda-1", estado: "pronto" }],
-      },
-      tracker,
-    ),
-    [{ tipo: "resposta" }, { tipo: "encomenda_pronta" }],
-  );
-  assert.deepEqual(
-    updateVisitorNotifications(
-      {
-        messages: [
-          respostaInicial,
-          { _id: "mensagem-2", remetente: "museu" },
-        ],
-        orders: [{ _id: "encomenda-1", estado: "pronto" }],
-      },
-      tracker,
-    ),
-    [],
-  );
+test("as mensagens Socket.IO notificam apenas o destinatário", () => {
+  assert.deepEqual(getChatNotification("staff", "visitante"), {
+    text: "Chegou uma nova mensagem de visitante.",
+    target: "messages",
+  });
+  assert.deepEqual(getChatNotification("visitor", "museu"), {
+    text: "A equipa do museu respondeu à sua mensagem.",
+    target: "guide-chat",
+  });
+  assert.equal(getChatNotification("staff", "museu"), null);
+  assert.equal(getChatNotification("visitor", "visitante"), null);
 });
 
-test("a falha temporária ao consultar encomendas não provoca avisos falsos", () => {
+test("uma falha ao consultar encomendas não avisa nem marca estado novo", () => {
   const tracker = createNotificationTracker();
-  updateStaffNotifications({ conversations: [], orders: [{ _id: "existente" }] }, tracker);
-  assert.deepEqual(
-    updateStaffNotifications({ conversations: [], orders: undefined }, tracker),
-    [],
-  );
-  assert.deepEqual(
-    updateStaffNotifications({ conversations: [], orders: [{ _id: "existente" }] }, tracker),
-    [],
-  );
+  updateStaffOrderNotifications({ orders: [{ _id: "order-1" }] }, tracker);
+  assert.deepEqual(updateStaffOrderNotifications({ orders: undefined }, tracker), []);
+  assert.deepEqual(updateStaffOrderNotifications({ orders: [{ _id: "order-1" }] }, tracker), []);
 });

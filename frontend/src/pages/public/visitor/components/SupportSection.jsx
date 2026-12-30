@@ -45,6 +45,20 @@ export function SupportSection({
       active = false;
     };
   }, [visitorToken, onVisitorSessionInvalid]);
+  useEffect(() => {
+    function handleRealtimeMessage(event) {
+      if (!event.detail?.visitorClient) return;
+      const message = event.detail.mensagem;
+      if (!message?._id) return;
+      setMessages((current) => current.some((item) => item._id === message._id)
+        ? current
+        : [...current, message]);
+    }
+    window.addEventListener("museum:chat-message", handleRealtimeMessage);
+    return () => {
+      window.removeEventListener("museum:chat-message", handleRealtimeMessage);
+    };
+  }, []);
   async function send(e) {
     e.preventDefault();
     if (!text.trim() || sending) return;

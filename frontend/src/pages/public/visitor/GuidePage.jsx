@@ -15,6 +15,7 @@ import { ChallengesSection } from "./components/ChallengesSection";
 import { SupportSection } from "./components/SupportSection";
 import { StoreSection } from "./components/StoreSection";
 import { SatisfactionSection } from "./components/SatisfactionSection";
+import { buildStoreQuery, STORE_PAGE_SIZE } from "./storeModel.mjs";
 import "./GuidePage.css";
 
 function GuidePage({
@@ -35,6 +36,17 @@ function GuidePage({
   const [products, setProducts] = useState([]);
   const [routes, setRoutes] = useState([]);
   const [challenges, setChallenges] = useState([]);
+  const [productCategories, setProductCategories] = useState([]);
+  const [storeFilters, setStoreFilters] = useState({
+    pesquisa: "",
+    categoria: "",
+    precoMin: "",
+    precoMax: "",
+    ordenarPor: "nome",
+    ordem: "asc",
+  });
+  const [storePage, setStorePage] = useState(1);
+  const [storeTotalPages, setStoreTotalPages] = useState(1);
   const [progress, setProgress] = useState(null);
   const [publicLayout, setPublicLayout] = useState(null);
   const [error, setError] = useState("");
@@ -45,12 +57,13 @@ function GuidePage({
   const [buyer, setBuyer] = useState({ nome: "", email: "" });
   useEffect(() => {
     let active = true;
+    const storeQuery = buildStoreQuery(storeFilters, storePage, STORE_PAGE_SIZE);
     const requests = {
       Museu: () => [api("/museum"), api("/rooms/publicadas?pagina=1&limite=100"), api("/points-of-interest/publicadas?pagina=1&limite=100")],
       Salas: () => [api("/rooms/publicadas?pagina=1&limite=100")],
       Explorar: () => [api("/points-of-interest/publicadas?pagina=1&limite=100")],
       Percursos: () => [api("/percursos/publicados?pagina=1&limite=100"), api("/points-of-interest/publicadas?pagina=1&limite=100")],
-      Loja: () => [api("/products/publicados?pagina=1&limite=100")],
+      Loja: () => [api(`/products/publicados?${storeQuery}`)],
       Desafios: () => [api("/challenges/publicados?pagina=1&limite=100")],
     };
     const selected = tab.startsWith("room:") ? "Explorar" : tab.startsWith("route:") ? "Percursos" : tab;
@@ -67,11 +80,15 @@ function GuidePage({
       if (selected === "Salas") setRooms(results[0].salas || []);
       if (selected === "Explorar") setPoints(results[0].pontos || []);
       if (selected === "Percursos") { setRoutes(results[0].percursos || []); setPoints(results[1].pontos || []); }
-      if (selected === "Loja") setProducts(results[0].produtos || []);
+      if (selected === "Loja") {
+        setProducts(results[0].produtos || []);
+        setProductCategories(results[0].categorias || []);
+        setStoreTotalPages(Math.max(1, results[0].totalPaginas || 1));
+      }
       if (selected === "Desafios") setChallenges(results[0].desafios || []);
     }).catch((err) => { if (active) setError(`Não foi possível carregar esta área: ${err.message}`); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [tab]);
+  }, [tab, storeFilters, storePage]);
   useEffect(() => {
     if (!visitorToken) return undefined;
     let active = true;
@@ -488,11 +505,21 @@ function GuidePage({
         {tab === "Loja" && (
           <StoreSection
             products={products}
+            categories={productCategories}
             cart={cart}
             setCart={setCart}
             visitorToken={visitorToken}
             startVisit={startGuideVisit}
             onCheckout={() => setCheckout(true)}
+            filters={storeFilters}
+            onFiltersChange={(nextFilters) => {
+              setStoreFilters(nextFilters);
+              setStorePage(1);
+            }}
+            page={storePage}
+            totalPages={storeTotalPages}
+            onPageChange={setStorePage}
+            loading={loading}
           />
         )}
         

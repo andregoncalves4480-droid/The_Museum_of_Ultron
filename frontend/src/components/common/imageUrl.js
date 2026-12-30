@@ -1,4 +1,4 @@
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '')
 const DEFAULT_IMAGE = '/Ultron%20Core.jpeg'
 
 function imageUrl(value) {

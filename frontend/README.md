@@ -53,3 +53,5 @@ As páginas ficam agrupadas por perfil e área:
 - `src/App.jsx`: navegação, sessão, carrinho e avisos globais, incluindo notificações do chat.
 - `src/services/realtimeSocket.js`: ligação autenticada do chat Socket.IO.
 - `src/styles`, `src/services`, `src/config` e `src/context`: estilos, pedidos à API, configuração e tema.
+
+Teste

@@ -7,10 +7,10 @@
       "morada": "Felgueiras, Portugal",
       "telefone": "255 000 000",
       "email": "info@museu.pt",
-      "website": "https://www.museu.pt",
+      "website": "https://the-museum-of-ultron.vercel.app/",
       "horario": "Terça-feira a Domingo: 10:00 - 18:00",
       "precoEntrada": 0,
-      "imagem": null
+      "imagem": "images/museum/1798505230129-f54c861bccbfe239.jpg"
     }
   ],
   "rooms": [

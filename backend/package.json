@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "seed": "DEMO_MONGODB_URI=mongodb://127.0.0.1:27017/museu node data/seedDemo.js --confirmar-base-local-demo",
     "test": "node --test tests/*.test.js"
   },
   "keywords": [],

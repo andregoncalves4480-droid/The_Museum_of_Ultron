@@ -19,25 +19,25 @@ const Order = require('../models/Order');
 const RouteCompletion = require('../models/RouteCompletion');
 const seedMuseuContent = require('./seedMuseuContent.json');
 
-const DEMO_DATABASE_NAME = 'museu-demo';
-const DEMO_PASSWORD = 'MuseuDemo2026!';
+const DEMO_DATABASE_NAME = 'museu';
+const DEMO_PASSWORD = 'UltronGoat';
 const DEMO_ACCOUNTS = [
     {
-        nome: 'Administrador de Demonstração',
-        username: 'admin-demo',
-        email: 'admin.demo@example.invalid',
+        nome: 'André Gonçalves',
+        username: 'andregoncalves',
+        email: 'andregoncalves4480@gmail.com',
         role: 'administrador'
     },
     {
-        nome: 'Gestor de Demonstração',
-        username: 'gestor-demo',
-        email: 'gestor.demo@example.invalid',
+        nome: 'Diogo Teixeira',
+        username: 'diogteixeira',
+        email: 'Diogo3131teixeira@gmail.com',
         role: 'gestor'
     },
     {
-        nome: 'Colaborador de Demonstração',
-        username: 'utilizador-demo',
-        email: 'utilizador.demo@example.invalid',
+        nome: 'Tohsaka',
+        username: 'tohsaka',
+        email: 'rin.tohsaka.supremacy@gmail.com',
         role: 'utilizador'
     }
 ];
@@ -47,7 +47,7 @@ function validarDestinoDemonstracao(uri, argumentos = []) {
         throw new Error('Executa a seed apenas com --confirmar-base-local-demo.');
     }
     if (!uri) {
-        throw new Error('Define DEMO_MONGODB_URI para a base local museu-demo.');
+        throw new Error('Define DEMO_MONGODB_URI para a base local museu.');
     }
 
     let destino;
@@ -350,7 +350,7 @@ async function criarAtividadeDemonstracao(percursos, produtos) {
                     dadosDemonstracao: true
                 }
             },
-            { upsert: true, new: true, setDefaultsOnInsert: true }
+            { upsert: true, new: true, setDefaultsOnInsert: true, timestamps: false }
         );
     }
 
@@ -368,7 +368,7 @@ async function criarAtividadeDemonstracao(percursos, produtos) {
                     dadosDemonstracao: true
                 }
             },
-            { upsert: true, new: true, setDefaultsOnInsert: true }
+            { upsert: true, new: true, setDefaultsOnInsert: true, timestamps: false }
         );
     }
 
@@ -406,7 +406,7 @@ async function criarAtividadeDemonstracao(percursos, produtos) {
                     dadosDemonstracao: true
                 }
             },
-            { upsert: true, new: true, setDefaultsOnInsert: true }
+            { upsert: true, new: true, setDefaultsOnInsert: true, timestamps: false }
         );
     }
 

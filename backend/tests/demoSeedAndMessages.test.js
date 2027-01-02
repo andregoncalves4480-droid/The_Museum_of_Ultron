@@ -57,7 +57,7 @@ test('as três contas sintéticas usam a password documentada e os perfis certos
     }
 });
 
-test('a seed exige confirmação explícita e recusa bases remotas ou fora de museu-demo', () => {
+test('a seed exige confirmação explícita e recusa bases remotas ou fora de museu', () => {
     const uri = `mongodb://127.0.0.1:27017/${DEMO_DATABASE_NAME}`;
     assert.equal(
         validarDestinoDemonstracao(uri, ['--confirmar-base-local-demo']),
@@ -69,7 +69,7 @@ test('a seed exige confirmação explícita e recusa bases remotas ou fora de mu
     );
     assert.throws(
         () => validarDestinoDemonstracao(
-            'mongodb://db.example.invalid:27017/museu-demo',
+            'mongodb://db.example.invalid:27017/museu',
             ['--confirmar-base-local-demo']
         ),
         /só aceita a base local/

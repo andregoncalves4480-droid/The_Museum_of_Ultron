@@ -12,15 +12,15 @@ API Node.js, Express e MongoDB organizada por modelos, controladores e rotas.
    `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`.
 3. Na pasta `backend`, execute `npm install` e `npm start`.
 4. Para preparar uma base local dedicada, execute:
-   `DEMO_MONGODB_URI='mongodb://127.0.0.1:27017/museu-demo' node data/seedDemo.js --confirmar-base-local-demo`.
-   A seed recusa bases remotas e qualquer nome de base diferente de `museu-demo`.
+   `npm run seed`.
+   A seed recusa bases remotas e qualquer nome de base diferente de `museu`.
    Para abrir a demonstração, configure `MONGODB_URI` do backend para essa mesma base.
 
 A seed usa `data/seedMuseuContent.json` para os conteúdos ilustrativos e mantém
 os IDs e caminhos relativos dos media. As contas e a atividade são dados
 sintéticos criados pela própria seed. A execução é repetível, não elimina
 sessões, encomendas nem respostas existentes e só altera a base local dedicada
-`museu-demo`. As sessões históricas sintéticas ficam inativas e servem para os
+`museu`. As sessões históricas sintéticas ficam inativas e servem para os
 indicadores; o visitante da demonstração inicia uma visita nova. Não há uma
 opção de reset.
 
@@ -69,13 +69,13 @@ e que o destino tem espaço suficiente. Depois, a partir da pasta `backend`:
 
 ```sh
 mkdir -p backups
-mongodump --uri='mongodb://127.0.0.1:27017/museu-demo' --out='./backups/museu-demo'
+mongodump --uri='mongodb://127.0.0.1:27017/museu' --out='./backups/museu'
 ```
 
 Para restaurar uma cópia local de demonstração, confirma o destino e usa:
 
 ```sh
-mongorestore --uri='mongodb://127.0.0.1:27017/museu-demo' --drop './backups/museu-demo/museu-demo'
+mongorestore --uri='mongodb://127.0.0.1:27017/museu' --drop './backups/museu/museu'
 ```
 
 `--drop` substitui collections da base indicada; usa-o apenas numa base local
